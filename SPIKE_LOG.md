@@ -292,3 +292,9 @@ The demo switch changed the in-memory digest for `src/greet.js` from `af4e7da54e
 | Edit switch through updated result | 20 | 0.20 ms | 0.50 ms |
 
 The verifier samples include structural validation and comparison. Toggle samples also include the event handler, replacement hash when enabled, and result update. Timing is from the local Chrome 152 session on the Phase 1 machine, with the browser timer rounded to the nearest 0.1 ms. All samples met the 200 ms target.
+
+### GitHub Pages acceptance
+
+GitHub reported public visibility and the MIT license for the submission repository. Pages successfully built and published the static app from `7d4d491e79ddbf66da2a89913e06d1acb61a14b0`. [Public repository](https://github.com/pauljones0/speccoven) · [Deployment run](https://github.com/pauljones0/speccoven/actions/runs/46201739244)
+
+Opened the Working App in incognito. The initial fixture rendered `VALID` and the page, verifier modules, stylesheet, and fixture files loaded successfully. Uploaded the actual T-08 `evidence-bundle.json` and `current-state-manifest.json` captured by `npm test` and `speccoven snapshot` on SpecCoven at that same commit. The app then displayed `VALID` → `STALE_EVIDENCE` → `VALID` as the switch was enabled and cleared. It named `src/cli.ts` and showed the recorded SHA-256 `fa090dbb7a318e8e754ff44e016291808fc7956b14d77932122c71fa9e86a9c3` and simulated SHA-256 `5fb68c402a5f359aa1bc6ee16fc2c820a29f349ca46116dc0990923b77e1f403`. Uploading and toggling issued zero resource requests. [Working App](https://pauljones0.github.io/speccoven/)

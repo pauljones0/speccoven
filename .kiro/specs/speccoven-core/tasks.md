@@ -33,18 +33,18 @@ The [live spike transcript](../../../SPIKE_LOG.md) records the Phase 1 checks on
 
 ## Phase 3 — Browser Receipt Verifier
 
-- [ ] 8. T-08 Export a current-state manifest from the CLI
+- [x] 8. T-08 Export a current-state manifest from the CLI
   - `task_type: code`. After Phase 2, add `speccoven snapshot` and validate its output against the same types used by `verify`.
   - _Requirements: 5.1, 6.1_
-- [ ] 9. T-09 Verify a user-supplied file pair in the browser
+- [x] 9. T-09 Verify a user-supplied file pair in the browser
   - `task_type: code`. After T-08, wire local JSON inputs to the shared TypeScript evaluator. Show per-check status, both hashes for each drifted path, provenance, and clear input errors.
   - _Requirements: 5.2, 5.5, 5.6, 6.1_
-- [ ] 10. T-10 Add four live fixtures and a post-test edit toggle
+- [x] 10. T-10 Add four live fixtures and a post-test edit toggle
   - `task_type: code`. After T-09, generate the four fixture pairs with the CLI. Recompute results when switching pairs or changing the simulated file hash, and confirm that clearing the toggle restores the original input.
   - _Requirements: 5.3, 5.4_
-- [ ] 11. T-11 Verify CLI/browser parity and performance
+- [x] 11. T-11 Verify CLI/browser parity and performance
   - `task_type: verification`. After T-10, compare diagnostics for reordered file lists and all fixture pairs. Exercise malformed and incompatible uploads. Record the CLI and browser timings against the demo cases.
   - _Requirements: 5.2, 5.6, 5.7, 6.1, 6.2_
-- [ ] 12. T-12 Deploy and exercise the Working App URL
+- [x] 12. T-12 Deploy and exercise the Working App URL
   - `task_type: code`. After T-11, deploy the static app. From a clean browser session, run a built-in fixture, upload a real pair, toggle a file edit, and record the public URL in `SUBMISSION_CHECKLIST.md`.
   - _Requirements: 5.2, 5.3, 5.4, 5.5_
