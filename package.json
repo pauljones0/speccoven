@@ -13,6 +13,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "build:web": "npm run build --silent && node scripts/build-web.mjs",
+    "fixtures": "npm run build --silent && node scripts/generate-fixtures.mjs",
     "test": "npm run build --silent && node --test test/*.test.mjs .kiro/specs/speccoven-core/properties.test.mjs",
     "test:properties": "npm run build --silent && node --test .kiro/specs/speccoven-core/properties.test.mjs",
     "prepack": "npm run build"

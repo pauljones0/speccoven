@@ -2,11 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EvidenceInputError, outputDirectory } from '../core/evidence.js';
-import type { EvidenceBundle } from '../core/evidence.js';
+import type { CurrentManifest, EvidenceBundle } from '../core/evidence.js';
 import { readJson, readOptionalFile } from './repository.js';
 
 export function receiptPath(taskId: string): string {
   return `${outputDirectory}/${taskId}/evidence-bundle.json`;
+}
+
+export function manifestPath(taskId: string): string {
+  return `${outputDirectory}/${taskId}/current-state-manifest.json`;
 }
 
 function outputPath(root: string, taskId: string | undefined, create: boolean): string {
@@ -70,6 +74,10 @@ function writeJson(directory: string, filename: string, value: object): void {
 
 export function writeReceipt(root: string, bundle: EvidenceBundle): void {
   writeJson(outputPath(root, bundle.task_id, false), 'evidence-bundle.json', bundle);
+}
+
+export function writeManifest(root: string, manifest: CurrentManifest): void {
+  writeJson(outputPath(root, manifest.task_id, true), 'current-state-manifest.json', manifest);
 }
 
 export function writeSaveReport(root: string, report: object): void {

@@ -1,14 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
-import { assertCompatibleTask, EvidenceInputError, parseEvidenceBundle, taskIdPattern } from './core/evidence.js';
+import { assertCompatibleTask, EvidenceInputError, parseEvidenceBundle, parseManifest, taskIdPattern } from './core/evidence.js';
 import type { CheckRun, Observation, RequiredCheck, TaskBinding } from './core/evidence.js';
 import { compareObservations, hasDrift, isPassingVerdict, verifyEvidence } from './core/verify.js';
-import { assertNoActiveRun, readReceipt, receiptPath, withRunLock, writeReceipt } from './local/receipts.js';
+import { assertNoActiveRun, manifestPath, readReceipt, receiptPath, withRunLock, writeManifest, writeReceipt } from './local/receipts.js';
 import { captureManifest, readTaskBinding, repositoryRoot, takeObservation } from './local/repository.js';
 
 const usage = `Usage
   speccoven run --task T-01 --cmd "npm test"
   speccoven verify --task T-01
+  speccoven snapshot --task T-01
   speccoven handoff --from T-01 --to T-02`;
 
 function printJson(value: object): void {
@@ -95,8 +96,8 @@ function main(argv: string[]): number {
     console.log(usage);
     return 0;
   }
-  if (action !== 'run' && action !== 'verify' && action !== 'handoff') {
-    throw new EvidenceInputError('Use speccoven run, verify, or handoff. See --help.');
+  if (action !== 'run' && action !== 'verify' && action !== 'snapshot' && action !== 'handoff') {
+    throw new EvidenceInputError('Use speccoven run, verify, snapshot, or handoff. See --help.');
   }
   const { values, tokens } = parseArgs({
     args,
@@ -125,6 +126,14 @@ function main(argv: string[]): number {
     const check = binding.required_checks.find((required) => required.command === values.cmd);
     if (!check) throw new EvidenceInputError('--cmd must exactly match a required check in the task policy');
     return recordCheck(root, binding, check);
+  }
+  if (action === 'snapshot') {
+    assertNoActiveRun(root, taskId);
+    const manifest = parseManifest(captureManifest(root, taskId));
+    assertNoActiveRun(root, taskId);
+    writeManifest(root, manifest);
+    printJson({ task_id: taskId, current_state_manifest: manifestPath(taskId) });
+    return 0;
   }
   const { result } = verifyTask(root, taskId);
   printJson(result);

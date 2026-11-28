@@ -48,7 +48,7 @@ Dogfood by gathering receipts for managed tasks on SpecCoven itself and verifyin
 
 ## Browser verification contract
 
-Load both JSON files from user-selected inputs or from a CLI-generated fixture pair. Render the result from the shared evaluator with an explanation for each check and path drift. The post-test edit toggle clones the manifest in memory, changes the hash for a selected watched file to the SHA-256 of simulated replacement bytes, and recomputes the result. Restore the supplied manifest when the toggle is cleared.
+`speccoven snapshot --task T-01` writes the current observation to `.speccoven/out/T-01/current-state-manifest.json`. Load both JSON files from user-selected inputs or from a CLI-generated fixture pair. The static build loads the same compiled evaluator modules as the Node CLI. Render its result with an explanation for each check and path drift. The post-test edit toggle clones the manifest in memory, changes the hash for a selected in-scope watched file to the SHA-256 of simulated replacement bytes, and recomputes the result. Restore the supplied manifest when the toggle is cleared.
 
 Label the comparisons as recomputed and the check execution, Git identity, digests, and approvals as claims supplied by the receipt or manifest. The browser does not rerun tests or inspect an unseen local repository. Matching inputs establish consistency within the supplied observations. Their provenance depends on their source. Treat upload fields as data for display and comparison, with no command execution or upload to a service.
 

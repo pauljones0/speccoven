@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "tasks_file": ".kiro/specs/demo/tasks.md",
+  "task_id": "T-02",
+  "task_type": "verification",
+  "git_base_commit": "b2f0ca905795582d950f9e05f66d42b7f0af099c",
+  "declared_scope": [
+    "package.json",
+    "src/",
+    "test/"
+  ],
+  "approved_scope_amendments": [],
+  "required_checks": [
+    {
+      "check_id": "test",
+      "command": "npm test"
+    }
+  ],
+  "commit_sha": "8f33adb33423df76377d2f37aae5d54f8889e275",
+  "working_tree_file_hashes": [
+    {
+      "path": ".kiro/specs/demo/tasks.md",
+      "sha256": "47ff15dd5aba3cc761dafe4ecff23de0a59b8b81633bc72b4f67010d813862aa",
+      "mode": "100644",
+      "comparison_sha256": "5927b1293c110f334cea38ef67ab1041097abd29886480c49fd35270d100356a"
+    },
+    {
+      "path": "package.json",
+      "sha256": "9e1180cc635a5bcfa3461203b43b91b44cac0dfd8b016ff6bf578ec5bd69e3c8",
+      "mode": "100644"
+    },
+    {
+      "path": "src/greet.js",
+      "sha256": "af4e7da54efcad66f3fbe3e68a212ae689ffd99ad908206bca0b5e22b9be06bd",
+      "mode": "100644"
+    },
+    {
+      "path": "test/greet.js",
+      "sha256": "3f82595e5b0b8bc8144ab522349ecad92a90d2b12ba558bc082dab381813d714",
+      "mode": "100644"
+    }
+  ],
+  "changed_paths": [],
+  "task_checked": true
+}

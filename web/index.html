@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Compare a SpecCoven receipt and current-state manifest for stale checks and unscoped edits.">
+    <meta name="color-scheme" content="dark">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./styles.css">
+    <title>Receipt Verifier · SpecCoven</title>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrapper topbar-inner">
+        <div class="wordmark"><span class="mark" aria-hidden="true"></span>SpecCoven</div>
+        <a class="source-link" href="https://github.com/pauljones0/speccoven">Source on GitHub</a>
+      </div>
+    </header>
+    <main class="wrapper">
+      <div class="intro">
+        <h1>Receipt Verifier</h1>
+        <p>Compare a check receipt with the current state to catch stale tests and unscoped edits.</p>
+      </div>
+      <div class="workbench">
+        <aside class="panel inputs" aria-labelledby="inputs-title">
+          <h2 id="inputs-title">Evidence inputs</h2>
+          <div class="mode-control" aria-label="Input method">
+            <button type="button" data-mode="fixture" aria-pressed="true">Demo fixtures</button>
+            <button type="button" data-mode="upload" aria-pressed="false">Upload files</button>
+          </div>
+          <div id="fixture-inputs">
+            <fieldset class="fixture-list">
+              <legend>Choose a receipt pair</legend>
+              <label><input type="radio" name="fixture" value="valid" checked><span class="fixture-dot good"></span>Valid</label>
+              <label><input type="radio" name="fixture" value="stale"><span class="fixture-dot warn"></span>Stale evidence after edit</label>
+              <label><input type="radio" name="fixture" value="unscoped"><span class="fixture-dot bad"></span>Unscoped edit</label>
+              <label><input type="radio" name="fixture" value="verification"><span class="fixture-dot good"></span>Verification-only task</label>
+            </fieldset>
+            <div class="downloads" aria-label="Download selected inputs">
+              <a id="receipt-download" href="./fixtures/valid/evidence-bundle.json" download="evidence-bundle.json">Receipt JSON</a>
+              <a id="manifest-download" href="./fixtures/valid/current-state-manifest.json" download="current-state-manifest.json">Manifest JSON</a>
+            </div>
+          </div>
+          <div id="upload-inputs" class="upload-fields" hidden>
+            <label for="receipt-file">Evidence bundle <code>evidence-bundle.json</code></label>
+            <input id="receipt-file" type="file" accept=".json,application/json">
+            <label for="manifest-file">Current-state manifest <code>current-state-manifest.json</code></label>
+            <input id="manifest-file" type="file" accept=".json,application/json">
+            <p class="hint">Selected files stay in this browser.</p>
+          </div>
+          <div class="simulation">
+            <label class="switch-label" for="simulate">
+              <span>Simulate 1-line post-test edit</span>
+              <input id="simulate" type="checkbox" role="switch" disabled>
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+            <p id="simulation-note" class="hint">Load a pair to simulate an edit.</p>
+          </div>
+        </aside>
+
+        <div class="results">
+          <section class="panel result" aria-labelledby="result-title">
+            <div class="result-head" id="result-head" data-tone="neutral">
+              <div class="result-kicker">Verification result</div>
+              <div id="announcement" aria-live="polite" aria-atomic="true">
+                <h2 id="result-title">Loading receipt pair</h2>
+                <p id="result-description">Reading the default demo files.</p>
+              </div>
+              <span id="evaluation-time" class="duration" hidden></span>
+            </div>
+            <div id="result-details" hidden>
+              <dl id="task-details" class="task-details"></dl>
+              <div class="result-section">
+                <h3>Required checks</h3>
+                <div id="check-results" class="check-results"></div>
+              </div>
+              <div id="file-section" class="result-section" hidden>
+                <h3>File findings</h3>
+                <div id="file-results" class="file-results"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel trust" aria-labelledby="trust-title">
+            <h2 id="trust-title">What this verifies</h2>
+            <div class="trust-grid">
+              <div><h3>Recomputed here</h3><p>Check freshness and scope against the supplied current-state manifest.</p></div>
+              <div><h3>Recorded in the inputs</h3><p>Commands, exit codes, Git commits, file hashes, and any scope approvals.</p></div>
+            </div>
+            <p class="trust-note">The browser does not rerun tests or inspect an unseen local repository.</p>
+          </section>
+        </div>
+      </div>
+      <noscript><p class="notice">Enable JavaScript to compare receipts in this browser.</p></noscript>
+    </main>
+  </body>
+</html>

@@ -189,6 +189,166 @@
           "command": "npm test"
         }
       ]
+    },
+    {
+      "task_id": "T-08",
+      "task_type": "code",
+      "git_base_commit": "68bb0f3e1c6e1a59933d2102e82e9d26f5040ad2",
+      "declared_scope": [
+        "src/",
+        "test/",
+        "bin/",
+        "scripts/",
+        "web/",
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        ".github/workflows/pages.yml",
+        ".kiro/hooks/",
+        ".kiro/steering/",
+        ".kiro/specs/speccoven-core/properties.test.mjs",
+        ".kiro/specs/speccoven-core/design.md",
+        "PLAN.md",
+        "DECISIONS.md",
+        "README.md",
+        "SPIKE_LOG.md",
+        "SUBMISSION_CHECKLIST.md"
+      ],
+      "approved_scope_amendments": [],
+      "required_checks": [
+        {
+          "check_id": "test",
+          "command": "npm test"
+        }
+      ]
+    },
+    {
+      "task_id": "T-09",
+      "task_type": "code",
+      "git_base_commit": "68bb0f3e1c6e1a59933d2102e82e9d26f5040ad2",
+      "declared_scope": [
+        "src/",
+        "test/",
+        "bin/",
+        "scripts/",
+        "web/",
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        ".github/workflows/pages.yml",
+        ".kiro/hooks/",
+        ".kiro/steering/",
+        ".kiro/specs/speccoven-core/properties.test.mjs",
+        ".kiro/specs/speccoven-core/design.md",
+        "PLAN.md",
+        "DECISIONS.md",
+        "README.md",
+        "SPIKE_LOG.md",
+        "SUBMISSION_CHECKLIST.md"
+      ],
+      "approved_scope_amendments": [],
+      "required_checks": [
+        {
+          "check_id": "web-build",
+          "command": "npm run build:web"
+        }
+      ]
+    },
+    {
+      "task_id": "T-10",
+      "task_type": "code",
+      "git_base_commit": "68bb0f3e1c6e1a59933d2102e82e9d26f5040ad2",
+      "declared_scope": [
+        "src/",
+        "test/",
+        "bin/",
+        "scripts/",
+        "web/",
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        ".github/workflows/pages.yml",
+        ".kiro/hooks/",
+        ".kiro/steering/",
+        ".kiro/specs/speccoven-core/properties.test.mjs",
+        ".kiro/specs/speccoven-core/design.md",
+        "PLAN.md",
+        "DECISIONS.md",
+        "README.md",
+        "SPIKE_LOG.md",
+        "SUBMISSION_CHECKLIST.md"
+      ],
+      "approved_scope_amendments": [],
+      "required_checks": [
+        {
+          "check_id": "web-build",
+          "command": "npm run build:web"
+        }
+      ]
+    },
+    {
+      "task_id": "T-11",
+      "task_type": "verification",
+      "git_base_commit": "68bb0f3e1c6e1a59933d2102e82e9d26f5040ad2",
+      "declared_scope": [
+        "src/",
+        "test/",
+        "bin/",
+        "scripts/",
+        "web/",
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        ".github/workflows/pages.yml",
+        ".kiro/hooks/",
+        ".kiro/steering/",
+        ".kiro/specs/speccoven-core/properties.test.mjs",
+        ".kiro/specs/speccoven-core/design.md",
+        "PLAN.md",
+        "DECISIONS.md",
+        "README.md",
+        "SPIKE_LOG.md",
+        "SUBMISSION_CHECKLIST.md"
+      ],
+      "approved_scope_amendments": [],
+      "required_checks": [
+        {
+          "check_id": "test",
+          "command": "npm test"
+        }
+      ]
+    },
+    {
+      "task_id": "T-12",
+      "task_type": "code",
+      "git_base_commit": "68bb0f3e1c6e1a59933d2102e82e9d26f5040ad2",
+      "declared_scope": [
+        "src/",
+        "test/",
+        "bin/",
+        "scripts/",
+        "web/",
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        ".github/workflows/pages.yml",
+        ".kiro/hooks/",
+        ".kiro/steering/",
+        ".kiro/specs/speccoven-core/properties.test.mjs",
+        ".kiro/specs/speccoven-core/design.md",
+        "PLAN.md",
+        "DECISIONS.md",
+        "README.md",
+        "SPIKE_LOG.md",
+        "SUBMISSION_CHECKLIST.md"
+      ],
+      "approved_scope_amendments": [],
+      "required_checks": [
+        {
+          "check_id": "web-build",
+          "command": "npm run build:web"
+        }
+      ]
     }
   ]
 }

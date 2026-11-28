@@ -266,3 +266,29 @@ Captured receipts at SpecCoven HEAD `367c18dee22ceb45824efd3e5f3f25404fe656cf`. 
 | T-04 | `npm run test:properties` | `VALID` |
 
 The [archived receipt and manifest pairs](.kiro/specs/speccoven-core/evidence/phase-2/) independently replay these verdicts with the shared evaluator. They represent the captured commit and checkbox state before the archive commit advanced HEAD. Live receipts under `.speccoven/out/` can be refreshed against the new HEAD without altering the archived pairs.
+
+## 2026-11-28 — Phase 3 browser verification
+
+`speccoven snapshot --task T-01` exports the same observation used by CLI verification. The new regression test compared its output with a fresh CLI observation before and after a one-line edit. The full suite passed 18 tests.
+
+### Browser parity and hostile input controls
+
+`npm run fixtures` captured four receipt and manifest pairs in a disposable Git repository and recorded the CLI verdicts. The browser ran the byte-identical compiled verifier modules on those same inputs. Each full diagnosis matched the CLI diagnosis, including the order and contents of the file findings.
+
+| Case | CLI and browser verdict |
+| --- | --- |
+| Fresh passing T-01 | `VALID` |
+| T-01 after changing one line in `src/greet.js` | `STALE_EVIDENCE` |
+| Added `notes.txt` outside scope with a fresh check | `UNSCOPED_EDIT` |
+| T-02 with fresh evidence and zero task edits | `VERIFICATION_ONLY_PASS` |
+
+Chrome 152 in T3 Code's incognito profile accepted uploads through both file inputs. Malformed JSON, a mismatched task ID, an invalid digest, and duplicated file entries each replaced the previous result with an input error. A stale pair with the file lists reordered preserved the same path and hashes. The verification-only upload passed, and the upload checks issued zero browser resource requests. At a 375 px viewport the layout fit without horizontal overflow.
+
+The demo switch changed the in-memory digest for `src/greet.js` from `af4e7da54efcad66f3fbe3e68a212ae689ffd99ad908206bca0b5e22b9be06bd` to `ae3b8501ef00ce15a1dccc94e36b571a34be9e8fa74393b217b0791489d00495`. In the browser the verdict changed from `VALID` to `STALE_EVIDENCE`. Clearing the switch restored `VALID` on the original manifest.
+
+| Browser measurement | Samples | p95 | Maximum |
+| --- | ---: | ---: | ---: |
++| Shared verifier, parsed fixture pair | 1,000 | 0.10 ms | 0.30 ms |
+| Edit switch through updated result | 20 | 0.20 ms | 0.50 ms |
+
+The verifier samples include structural validation and comparison. Toggle samples also include the event handler, replacement hash when enabled, and result update. Timing is from the local Chrome 152 session on the Phase 1 machine, with the browser timer rounded to the nearest 0.1 ms. All samples met the 200 ms target.

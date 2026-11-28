@@ -2,7 +2,7 @@
 
 SpecCoven checks whether required tests passed on the Git and working-tree state you are about to mark complete. It reports the paths that drifted since a check ran and the edits that fall outside the task's approved scope. The browser Receipt Verifier applies the same rules to a receipt and a supplied current-state manifest.
 
-The CLI and Kiro hooks are available. See the [live stale-evidence transcript](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike), the [Kiro spec](.kiro/specs/speccoven-core/requirements.md), and the [release plan](PLAN.md).
+Use the [browser Receipt Verifier](https://pauljones0.github.io/speccoven/) with one of four demo pairs or your own CLI exports. See the [live stale-evidence transcript](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike), the [Kiro spec](.kiro/specs/speccoven-core/requirements.md), and the [release plan](PLAN.md).
 
 ## Use the CLI
 
@@ -36,11 +36,14 @@ Add a numbered entry such as `- [ ] 1. T-01 Implement the greeting` to `.kiro/sp
 ```sh
 speccoven run --task T-01 --cmd "npm test"
 speccoven verify --task T-01
+speccoven snapshot --task T-01
 ```
 
 Use `run` with a trusted local command that exactly matches the policy. Check output goes to stderr. The JSON result and receipt path go to stdout. The bundle records each attempt and its before/after observations under `.speccoven/out/T-01/evidence-bundle.json`. Leave `.speccoven/out/` untracked and keep the entire `.kiro/` directory in Git.
 
 `verify` exits `0` for `VALID` and `VERIFICATION_ONLY_PASS`, `1` for `STALE_EVIDENCE`, `MISSING_EVIDENCE`, or `UNSCOPED_EDIT`, and `2` for invalid inputs. A fresh check can pass for code already present at the task base. A verification task with fresh checks and zero task edits returns `VERIFICATION_ONLY_PASS`.
+
+`snapshot` exports the current Git and working-tree observation to `.speccoven/out/T-01/current-state-manifest.json`. Open that file and `evidence-bundle.json` in the browser verifier. The browser recomputes freshness and scope from the two supplied files. It does not rerun tests or inspect an unseen local repository. The edit switch replaces one watched hash with a synthetic SHA-256 in memory and compares again.
 
 Scope auditing covers Git-reported committed, staged, unstaged, and nonignored untracked edits. The CLI hashes the exact bytes of watched regular files and rejects unsupported watched files, unresolved index conflicts, and Git index flags that can hide edits. The command and Git observations describe the sampled state. Evaluating whether a natural-language requirement is satisfied takes independent review.
 
@@ -57,5 +60,15 @@ speccoven handoff --from T-01 --to T-02
 A `VALID` source verdict emits a brief with the target task, source commit, and evidence path. Other verdicts return the source verification result and exit nonzero. The brief is data a reviewer can pass to the next task.
 
 The [four fast-check properties](.kiro/specs/speccoven-core/properties.test.mjs) link directly to the EARS criteria for stale evidence, verification-only tasks, fresh reruns, and scope amendments. `npm run test:properties` runs them independently. The [Kiro acceptance transcript](SPIKE_LOG.md#2026-11-28--phase-2-kiro-integration) records an actual agent save, a refused checkbox edit, and a successful edit after recapturing evidence. SpecCoven's [own task receipts and manifests](.kiro/specs/speccoven-core/evidence/phase-2/) record the archived point of verification.
+
+## Build the static app
+
+```sh
+npm ci
+npm run build:web
+python3 -m http.server 8765 --bind 127.0.0.1 --directory .speccoven/out/site
+```
+
+Open `http://localhost:8765/`. The build copies the same compiled verifier modules used by the CLI into the static output. `npm run fixtures` regenerates the four example pairs from actual check runs and snapshots in a disposable Git repository. GitHub Pages publishes the static output after `npm test` passes.
 
 Built for the Kiroween 2026 Frankenstein category. Released under the [MIT License](LICENSE).

@@ -241,6 +241,21 @@ test('the shared evaluator ignores file order and rejects duplicates and unrelat
   assert.throws(() => verifyEvidence(bundle, manifest), /duplicate entries/);
 });
 
+test('snapshot exports the CLI observation without adding an edit to scope', (t) => {
+  const repo = fixture(t);
+  repo.run();
+  const { json } = repo.cli(['snapshot', '--task', 'T-01']);
+  assert.equal(json.current_state_manifest, '.speccoven/out/T-01/current-state-manifest.json');
+  const manifest = JSON.parse(repo.read(json.current_state_manifest));
+  assert.deepEqual(manifest, captureManifest(repo.root, 'T-01'));
+  assert.deepEqual(verifyEvidence(repo.bundle(), manifest), repo.verify());
+  assert.equal(repo.git('status', '--short'), '');
+  repo.write(sourceFile, editedSource);
+  repo.cli(['snapshot', '--task', 'T-01']);
+  const edited = JSON.parse(repo.read(json.current_state_manifest));
+  assert.deepEqual(verifyEvidence(repo.bundle(), edited), repo.verify(1));
+});
+
 test('unknown commands, malformed bundles, and masked Git index paths fail closed', (t) => {
   const repo = fixture(t);
   assert.equal(repo.run('node -e "process.exit(0)"', 2).json.verdict, 'INVALID_INPUT');

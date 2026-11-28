@@ -17,3 +17,7 @@
 ## 2026-11-28 — Kiro save diagnostics
 
 Keep `PostFileSave` as the trigger. Write its latest path and diagnostics to an ignored local JSON file and use Kiro steering to read it. On CLI 3.7.1, the headless stream exposed hook status and completion blocks, while the save command's text was absent from the stream. The JSON file made the actual verifier output available to the agent with one regular file read. [Live experiment](SPIKE_LOG.md#2026-11-28--phase-2-kiro-integration)
+
+## 2026-11-28 — Static browser build and host
+
+Use native browser modules and copy the CLI's compiled evidence and verification modules into the site. Browser verification uses the same code, with inputs from JSON selected through the file picker or loaded from the four published fixture pairs. GitHub Pages serves the static build from the public submission repository. [GitHub Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
