@@ -1,0 +1,48 @@
+# SpecCoven Core Implementation Plan
+
+Run tasks in phase order. Use the `T-XX` identifier when invoking SpecCoven and the numbered item when selecting a Kiro task. Record a base, scope, and required checks for each managed task before editing.
+
+## Phase 1 — CLI spike
+
+- [ ] 1. T-01 Capture a required check against Git and working-tree hashes
+  - `task_type: code`. Define the versioned inputs and add local task policy, Git capture, and `speccoven run`. Verify that success, failure, and a change during execution yield distinct recorded observations.
+  - _Requirements: 1.1, 1.2, 1.3, 1.4_
+- [ ] 2. T-02 Evaluate freshness and scope with the shared verifier
+  - `task_type: code`. After T-01, add deterministic evaluation and `speccoven verify`. Verify each primary verdict, path-level hash drift, and valid completion on an already-implemented code task.
+  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.3, 6.1_
+- [ ] 3. T-03 Demonstrate and measure the stale-test loop
+  - `task_type: verification`. After T-02, capture a pass in a fresh demo repo, edit one scoped source line, check off the demo task, and record the nonzero stale verdict and exact output in `SPIKE_LOG.md`. Rerun the check and confirm `VALID`. Record controls and timings. Pause for GO / NARROW.
+  - _Requirements: 2.1, 2.2, 2.3, 2.5, 2.6, 2.7, 6.2_
+
+## Phase 2 — Properties and Kiro integration
+
+- [ ] 4. T-04 Prove the four linked correctness properties
+  - `task_type: code`. After T-02 and the phase checkpoint, implement P1–P4 with fast-check in this spec directory. Run the suite and record the replay instructions for any counterexample.
+  - _Requirements: 2.2, 2.4, 2.5, 3.2_
+- [ ] 5. T-05 Verify completion and watched saves from Kiro
+  - `task_type: code`. After T-02 and the phase checkpoint, commit hook definitions under `.kiro/hooks/`. Exercise a passing and a stale completion through Kiro's supported spec tool, and confirm that an agent-initiated watched save reports drift.
+  - _Requirements: 4.1, 4.2_
+- [ ] 6. T-06 Gate one handoff on the source task
+  - `task_type: code`. After T-02 and the phase checkpoint, add `speccoven handoff --from T-01 --to T-02`. Check that stale evidence returns nonzero and only a source `VALID` verdict emits the brief.
+  - _Requirements: 4.3_
+- [ ] 7. T-07 Dogfood receipts on the SpecCoven repo
+  - `task_type: verification`. After T-04, T-05, and T-06, gather and verify real receipts from this repo, update managed checkboxes, and link the paired observations in the spike log and Kiro usage notes.
+  - _Requirements: 1.2, 2.1, 2.4, 2.6_
+
+## Phase 3 — Browser Receipt Verifier
+
+- [ ] 8. T-08 Export a current-state manifest from the CLI
+  - `task_type: code`. After Phase 2, add `speccoven snapshot` and validate its output against the same types used by `verify`.
+  - _Requirements: 5.1, 6.1_
+- [ ] 9. T-09 Verify a user-supplied file pair in the browser
+  - `task_type: code`. After T-08, wire local JSON inputs to the shared TypeScript evaluator. Show per-check status, both hashes for each drifted path, provenance, and clear input errors.
+  - _Requirements: 5.2, 5.5, 5.6, 6.1_
+- [ ] 10. T-10 Add four live fixtures and a post-test edit toggle
+  - `task_type: code`. After T-09, generate the four fixture pairs with the CLI. Recompute results when switching pairs or changing the simulated file hash, and confirm that clearing the toggle restores the original input.
+  - _Requirements: 5.3, 5.4_
+- [ ] 11. T-11 Verify CLI/browser parity and performance
+  - `task_type: verification`. After T-10, compare diagnostics for reordered file lists and all fixture pairs. Exercise malformed and incompatible uploads. Record the CLI and browser timings against the demo cases.
+  - _Requirements: 5.2, 5.6, 5.7, 6.1, 6.2_
+- [ ] 12. T-12 Deploy and exercise the Working App URL
+  - `task_type: code`. After T-11, deploy the static app. From a clean browser session, run a built-in fixture, upload a real pair, toggle a file edit, and record the public URL in `SUBMISSION_CHECKLIST.md`.
+  - _Requirements: 5.2, 5.3, 5.4, 5.5_

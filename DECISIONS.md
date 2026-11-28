@@ -1,0 +1,13 @@
+# Decisions
+
+## 2026-11-28 — Receipt and verification design
+
+| Design | What can be verified | Cost in six days |
+| --- | --- | --- |
+| Signed build attestations with a runner and key distribution | Runner identity, check statements, and tree identity | Runner deployment, key lifecycle, and browser trust setup consume the spike and demo window. |
+| Git object bundles with a Merkle proof for each watched path | Content membership in committed Git objects | Capturing dirty files still requires a second representation. Browser object handling adds time and reduces clarity in the demo. |
+| Pure JSON receipt and SHA-256 file manifest | Check coverage, HEAD equality, per-path drift, and declared scope from two inputs | A local Git adapter and one pure TypeScript evaluator are enough to ship a CLI and a static browser app. |
+
+**Decision.** Use pure JSON and SHA-256 manifests. Comparing actual digests and the recorded HEAD against a separately captured current manifest detects the stale-test case, including an edit made after tests passed. Per-path records make the result explainable, and the evaluator can run locally without a service. Authenticity of the capture and test execution depends on the source of the supplied files.
+
+**Revisit if** the Phase 1 positive or negative control fails, or measured verification of the demo tree misses the 200 ms target after a deep dive. Capture the measurements and decision in [SPIKE_LOG.md](SPIKE_LOG.md).

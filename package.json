@@ -1,0 +1,11 @@
+{
+  "name": "speccoven",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Deterministic completion evidence for spec-driven coding workflows",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

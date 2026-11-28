@@ -1,0 +1,26 @@
+# Kiroween 2026 submission checklist
+
+**Submission deadline** · Friday, Dec 4, 2026 at 4:00 PM CST (2:00 PM PST). [Official rules](https://kiroween.devpost.com/rules)
+
+## Credits
+
+- [ ] Request the 4,000 credits by Tuesday, Dec 1 at 2:00 PM CST (12:00 PM PST). [Kiroween resources and credit request](https://kiroween.devpost.com/resources/)
+- [ ] Redeem approved credits by Friday, Dec 4.
+
+## Required submission
+
+- [x] Start a new SpecCoven project during the submission window.
+- [x] Add a standard MIT `LICENSE` at the repository root.
+- [ ] Publish the repository on GitHub. Verify that it is public and the About section detects the MIT license.
+- [ ] Verify that the full `/.kiro/` tree is committed, including EARS requirements, design, tasks, steering, hooks, and runnable property tests. Check root and global ignore rules.
+- [ ] Provide the public Working App URL. In an incognito session, confirm that a fixture and a real bundle/manifest upload recompute a verdict and that the toggle changes the result.
+- [ ] Publish a public YouTube demo under three minutes. Show the stale CLI result, Kiro integration and gated handoff, live browser recomputation, and committed Kiro artifacts. Aim for two minutes.
+- [ ] Finish the Kiro usage write-up. Cite real spec-driven changes, steering decisions, hook behavior, property-test results, and evidence from dogfooding.
+- [ ] Add the project description, Working App URL, GitHub URL, YouTube URL, and Kiro usage write-up to the Frankenstein submission. Submit before the deadline.
+
+## Bonuses
+
+- [ ] Best Demo. Review the recording for clarity, timing, and the end-to-end stale-evidence story.
+- [ ] Bonus Blog. Publish on a third-party platform during the submission period, explicitly mention Kiroween 2026, and include the public link in the entry.
+- [ ] Social Blitz. Start the public post with `#KiroweenHackathon26`, describe a favorite Kiro feature and how it changed the build, and include the post URL in the entry.
+- [ ] Best Kiro Crew App. Apply the [Crew gate](PLAN.md#crew-bonus-gate). If eligible, include the separate public GitHub repository under the same account and describe the app's functionality.
