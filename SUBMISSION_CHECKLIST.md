@@ -12,7 +12,7 @@
 - [x] Start a new SpecCoven project during the submission window.
 - [x] Add a standard MIT `LICENSE` at the repository root.
 - [ ] Publish the repository on GitHub. Verify that it is public and the About section detects the MIT license.
-- [ ] Verify that the full `/.kiro/` tree is committed, including EARS requirements, design, tasks, steering, hooks, and runnable property tests. Check root and global ignore rules.
+- [x] Verify that the full `/.kiro/` tree is committed, including EARS requirements, design, tasks, steering, hooks, and runnable property tests. Check root and global ignore rules.
 - [ ] Provide the public Working App URL. In an incognito session, confirm that a fixture and a real bundle/manifest upload recompute a verdict and that the toggle changes the result.
 - [ ] Publish a public YouTube demo under three minutes. Show the stale CLI result, Kiro integration and gated handoff, live browser recomputation, and committed Kiro artifacts. Aim for two minutes.
 - [ ] Finish the Kiro usage write-up. Cite real spec-driven changes, steering decisions, hook behavior, property-test results, and evidence from dogfooding.

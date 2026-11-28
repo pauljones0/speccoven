@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "tasks_file": ".kiro/specs/speccoven-core/tasks.md",
+  "task_id": "T-07",
+  "task_type": "verification",
+  "git_base_commit": "5e7892480eac1a24cb51d82a90b13d502b0f4ab5",
+  "declared_scope": [
+    ".kiro/hooks/",
+    ".kiro/specs/speccoven-core/evidence/phase-2/",
+    ".kiro/specs/speccoven-core/properties.test.mjs",
+    ".kiro/steering/",
+    "PLAN.md",
+    "SPIKE_LOG.md",
+    "SUBMISSION_CHECKLIST.md",
+    "bin/",
+    "package-lock.json",
+    "package.json",
+    "src/",
+    "test/",
+    "tsconfig.json"
+  ],
+  "approved_scope_amendments": [],
+  "required_checks": [
+    {
+      "check_id": "test",
+      "command": "npm test"
+    }
+  ],
+  "commit_sha": "367c18dee22ceb45824efd3e5f3f25404fe656cf",
+  "working_tree_file_hashes": [
+    {
+      "path": ".kiro/hooks/speccoven.json",
+      "mode": "100644",
+      "sha256": "04e3be1756d354e63850f57c836b76dfd1155f9d1472d40438bdfa13775e94c8"
+    },
+    {
+      "path": ".kiro/specs/speccoven-core/properties.test.mjs",
+      "mode": "100644",
+      "sha256": "4a51baa69d518a65853d41c06009e84dd65d33d6f0e53cda0026949722f3ba6c"
+    },
+    {
+      "path": ".kiro/specs/speccoven-core/tasks.md",
+      "mode": "100644",
+      "sha256": "d28572f9b5e69582192f67bdba5d82043c7ede65a1c6896585a0faf8aa9f7e05",
+      "comparison_sha256": "e93dd101afc88b21d469d3d282c5a7e52bc859e0e3385b89bf538d13943b076b"
+    },
+    {
+      "path": ".kiro/steering/epistemic-rules.md",
+      "mode": "100644",
+      "sha256": "03b8ce9314a55d45a6291cb23f62ecc44c9ea913883faf9a041b405a3bdad6ee"
+    },
+    {
+      "path": "PLAN.md",
+      "mode": "100644",
+      "sha256": "8e2c43a1fec1ffaeca342ba45c0de5629406a0ebc8ead9d6a3800bf57ec7184e"
+    },
+    {
+      "path": "SPIKE_LOG.md",
+      "mode": "100644",
+      "sha256": "23fe879618228e819e6ed940e4f1685d898a0d8a907178a502d756d8d1bace91"
+    },
+    {
+      "path": "SUBMISSION_CHECKLIST.md",
+      "mode": "100644",
+      "sha256": "a6f17efeddaa531daca7ccc81519cd070849476fd17148d4423f54dee2b953ca"
+    },
+    {
+      "path": "bin/speccoven.js",
+      "mode": "100755",
+      "sha256": "53e4293b8109ecbeb3955ee4ce138d99cb6a2358fa3c547f4e916d6459a36003"
+    },
+    {
+      "path": "package-lock.json",
+      "mode": "100644",
+      "sha256": "b10fbb34bed722aacea47d6c003257d2cc9d3f3465a1b763a5311507eae5f392"
+    },
+    {
+      "path": "package.json",
+      "mode": "100644",
+      "sha256": "2ed22d2759ebd9d6f777181b24f441865bb57d101509ec87c20b7505d5f09dc0"
+    },
+    {
+      "path": "src/cli.ts",
+      "mode": "100644",
+      "sha256": "600791ffb315f5adb8dc5058ec9de210c57cf1a06e0c6354b58cbbb147dc2283"
+    },
+    {
+      "path": "src/core/evidence.ts",
+      "mode": "100644",
+      "sha256": "3604dc97a4054423af793d32bc3caaff4b5aae7b1ff3724c547678667ff007d9"
+    },
+    {
+      "path": "src/core/verify.ts",
+      "mode": "100644",
+      "sha256": "8e9a9d9e561848b16896e9b87ace03ad9f47a0db9f2a4eb6259d96c7e70312fa"
+    },
+    {
+      "path": "src/local/kiro-hook.ts",
+      "mode": "100644",
+      "sha256": "cd07af1a96bd25a78e8b8285cfb816d6fc16bfd1d93ba09201ca9fe72a7cecbd"
+    },
+    {
+      "path": "src/local/receipts.ts",
+      "mode": "100644",
+      "sha256": "f47aa4d6bc3a39eebf45fc8a35cfbce583c63165abad8b3ae8c6029dd2ab706a"
+    },
+    {
+      "path": "src/local/repository.ts",
+      "mode": "100644",
+      "sha256": "948e7ff1a08e20b308c5cb2d221e20446beb8131bfbb2ed2eed017f4a6ee3155"
+    },
+    {
+      "path": "test/cli.test.mjs",
+      "mode": "100644",
+      "sha256": "141948a251ec0fa4292ddcb357fe538aff66fb86809bd71943b463bbef3b1901"
+    },
+    {
+      "path": "tsconfig.json",
+      "mode": "100644",
+      "sha256": "752f1c47cd38a074e75b38a20931ccab3951c2e5d534c8975dd6b149a4efa6ef"
+    }
+  ],
+  "changed_paths": [],
+  "task_checked": true
+}

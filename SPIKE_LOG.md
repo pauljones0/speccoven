@@ -254,3 +254,15 @@ $ speccoven handoff --from T-01 --to T-02
 {"verdict":"VALID","handoff":{"from_task_id":"T-01","to_task_id":"T-02","source_commit_sha":"65217cd322e8b3111129b0052e7faeeda4d6e3c8","evidence_bundle":".speccoven/out/T-01/evidence-bundle.json","target_tasks_file":".kiro/specs/demo/tasks.md"}}
 exit: 0
 ```
+
+### SpecCoven self-verification
+
+Captured receipts at SpecCoven HEAD `367c18dee22ceb45824efd3e5f3f25404fe656cf`. Before completion, every declared check exited zero and verification found zero task edits. Kiro used seven live Edit calls to check off T-01 through T-07. A byte comparison of the task file confirmed that only those seven checkbox markers changed. Each task passed CLI verification again with its checkbox checked.
+
+| Tasks | Required command | Verdict at capture |
+| --- | --- | --- |
+| T-01, T-02, T-05, T-06 | `npm test` | `VALID` |
+| T-03, T-07 | `npm test` | `VERIFICATION_ONLY_PASS` |
+| T-04 | `npm run test:properties` | `VALID` |
+
+The [archived receipt and manifest pairs](.kiro/specs/speccoven-core/evidence/phase-2/) independently replay these verdicts with the shared evaluator. They represent the captured commit and checkbox state before the archive commit advanced HEAD. Live receipts under `.speccoven/out/` can be refreshed against the new HEAD without altering the archived pairs.

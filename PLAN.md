@@ -6,7 +6,7 @@ Work started November 28, 2026 in a fresh repository. Submit by Friday, December
 | --- | --- | --- | --- |
 | 0 — Preflight | Nov 28 | Complete | Verify local tooling and commit the MIT-licensed skeleton, requirements-first spec, steering, and living records. |
 | 1 — CLI spike | Nov 28–29 | Complete | The installed CLI rejected the one-line post-test edit and named both hashes. A rerun restored `VALID`. See the [live transcript and timings](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike). |
-| 2 — Properties, hooks, handoff | Nov 30–Dec 1 | In progress | Live Kiro completion and save checks, the four fast-check properties, and the handoff gate passed. Capture and verify SpecCoven's own receipts. |
+| 2 — Properties, hooks, handoff | Nov 30–Dec 1 | Complete | Live Kiro completion and save checks, the four fast-check properties, and the handoff gate passed. [Seven self-verification pairs](.kiro/specs/speccoven-core/evidence/phase-2/) are archived. |
 | 3 — Browser verifier | Dec 1–2 | Planned | Deploy the static app. Upload real pairs and exercise the four CLI-generated fixtures and edit toggle. Confirm CLI/browser parity, error handling, and performance. |
 | 4 — Submission | Dec 3–4 | Planned | Verify the public repo, publish the demo materials, complete the Kiro usage write-up, and confirm the Working App URL works in a clean browser session. |
 

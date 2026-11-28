@@ -6,28 +6,28 @@ Run tasks in phase order. Use the `T-XX` identifier when invoking SpecCoven and 
 
 The [live spike transcript](../../../SPIKE_LOG.md) records the Phase 1 checks on the demo repository. See the [archived SpecCoven receipts](evidence/phase-2/) for T-01 through T-07.
 
-- [ ] 1. T-01 Capture a required check against Git and working-tree hashes
+- [x] 1. T-01 Capture a required check against Git and working-tree hashes
   - `task_type: code`. Define the versioned inputs and add local task policy, Git capture, and `speccoven run`. Verify that success, failure, and a change during execution yield distinct recorded observations.
   - _Requirements: 1.1, 1.2, 1.3, 1.4_
-- [ ] 2. T-02 Evaluate freshness and scope with the shared verifier
+- [x] 2. T-02 Evaluate freshness and scope with the shared verifier
   - `task_type: code`. After T-01, add deterministic evaluation and `speccoven verify`. Verify each primary verdict, path-level hash drift, and valid completion on an already-implemented code task.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.3, 6.1_
-- [ ] 3. T-03 Demonstrate and measure the stale-test loop
+- [x] 3. T-03 Demonstrate and measure the stale-test loop
   - `task_type: verification`. After T-02, capture a pass in a fresh demo repo, edit one scoped source line, check off the demo task, and record the nonzero stale verdict and exact output in `SPIKE_LOG.md`. Rerun the check and confirm `VALID`. Record controls and timings. Pause for GO / NARROW.
   - _Requirements: 2.1, 2.2, 2.3, 2.5, 2.6, 2.7, 6.2_
 
 ## Phase 2 — Properties and Kiro integration
 
-- [ ] 4. T-04 Prove the four linked correctness properties
+- [x] 4. T-04 Prove the four linked correctness properties
   - `task_type: code`. After T-02 and the phase checkpoint, implement P1–P4 with fast-check in this spec directory. Run the suite and record the replay instructions for any counterexample.
   - _Requirements: 2.2, 2.4, 2.5, 3.2_
-- [ ] 5. T-05 Verify completion and watched saves from Kiro
+- [x] 5. T-05 Verify completion and watched saves from Kiro
   - `task_type: code`. After T-02 and the phase checkpoint, commit hook definitions under `.kiro/hooks/`. Exercise a passing and a stale completion through Kiro's built-in Edit tool, and confirm that the agent reads a save report naming the changed path.
   - _Requirements: 4.1, 4.2_
-- [ ] 6. T-06 Gate one handoff on the source task
+- [x] 6. T-06 Gate one handoff on the source task
   - `task_type: code`. After T-02 and the phase checkpoint, add `speccoven handoff --from T-01 --to T-02`. Check that stale evidence returns nonzero and only a source `VALID` verdict emits the brief.
   - _Requirements: 4.3_
-- [ ] 7. T-07 Dogfood receipts on the SpecCoven repo
+- [x] 7. T-07 Dogfood receipts on the SpecCoven repo
   - `task_type: verification`. After T-04, T-05, and T-06, gather and verify real receipts from this repo, update managed checkboxes, and link the paired observations in the spike log and Kiro usage notes.
   - _Requirements: 1.2, 2.1, 2.4, 2.6_
 
