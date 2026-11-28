@@ -199,3 +199,58 @@ All samples met the 200 ms target on the demo repo. The shared evaluator used ze
 `npm test` passed ten tests. The controls cover staged checkbox-only changes, stale path and hash reporting, fresh reruns with history preserved, no-edit code and verification tasks, missing checks, staged and committed scope violations, append-only scope approval, exact failed exit codes, a zero-exit command that edits a watched file, timestamped HEAD binding, mode and deletion drift, malformed inputs, and deterministic comparison of reordered lists.
 
 Phase 1 meets its exit condition. Phase 2 is at the GO / NARROW checkpoint.
+
+## 2026-11-28 — Phase 2 Kiro integration
+
+### Live Kiro acceptance
+
+Ran three controls in signed-in local Kiro CLI 3.7.1 V3 sessions on fixture HEAD `65217cd322e8b3111129b0052e7faeeda4d6e3c8`. The live agent used its built-in Edit tool on the greeting fallback. It read the save report with its Read File tool, then attempted a single checkbox edit. The built-in edit tool reports the internal ID `str_replace` to the Pre Tool Use hook.
+
+| Operation | Observed result |
+| --- | --- |
+| Kiro saved `src/greet.js` after changing the fallback from `world` to `friend` | `SpecCoven save check` ran. Kiro read `.speccoven/out/last-save-report.json` and reported `STALE_EVIDENCE` for `src/greet.js`. |
+| Kiro tried to check off T-01 | Pre Tool Use returned a block and the built-in Edit operation reported `failed`. T-01 stayed unchecked. |
+| The declared `npm test` check ran again, then Kiro retried the checkbox edit | The Edit operation reported `completed`. The checkbox was present and CLI verification returned `VALID`. |
+
+Extracted the exact block and recorded verifier output from the Kiro tool result and CLI:
+
+```text
+SpecCoven blocked T-01: {"task_id":"T-01","task_type":"code","task_checked":false,"verdict":"STALE_EVIDENCE","checks":[{"check_id":"test","command":"npm test","status":"STALE","exit_code":0,"commit_drift":null,"file_drift":[{"path":"src/greet.js","recorded":{"sha256":"af4e7da54efcad66f3fbe3e68a212ae689ffd99ad908206bca0b5e22b9be06bd","mode":"100644"},"current":{"sha256":"2a9deac6106d1b0a168249dfded28fe1ab94809e0e9bc1c24b85c3c95cad1e05","mode":"100644"}}]}],"changed_paths":["src/greet.js"],"unscoped_paths":[]}
+$ speccoven verify --task T-01
+{"task_id":"T-01","task_type":"code","task_checked":true,"verdict":"VALID","checks":[{"check_id":"test","command":"npm test","status":"PASS","exit_code":0}],"changed_paths":["src/greet.js"],"unscoped_paths":[]}
+exit: 0
+```
+
+### Save output deep dive
+
+Two headless captures showed the save hook completing without exposing command stdout. The competing explanations were a missed save event, successful stdout being hidden while hook stderr was visible, and headless Kiro suppressing both diagnostic channels. Returned to a clean clone of fixture HEAD `a0397464f076db71c2ac3c60b5b52f340735aa7b`. One controlled save verified the real hook ran and routed its diagnostic through stderr with exit 1. The Kiro stream and stderr still omitted the diagnostic. An ignored JSON report and the steering read made the same result directly observable by the agent in the final run. [Kiro hook triggers](https://kiro.dev/docs/hooks/types/)
+
+### Property tests
+
+`npm run test:properties` passed 1,000 generated inputs per property on fast-check 4.11.0.
+
+| Property | EARS criterion | Seed | Result |
+| --- | --- | ---: | --- |
+| P1 | 2.2 | 26112801 | A watched byte mutation produced `STALE_EVIDENCE` with both hashes. |
+| P2 | 2.4 | 26112802 | A fresh verification task with zero edits returned `VERIFICATION_ONLY_PASS`. |
+| P3 | 2.5 | 26112803 | A fresh rerun on a scoped edit restored `VALID`. |
+| P4 | 3.2 | 26112804 | An appended approval cleared `UNSCOPED_EDIT` and preserved the receipt. |
+
+For a failure, substitute the reported seed and shrink path in the matching property's rerun command. The full test suite passed 17 tests.
+
+```sh
+npm run build
+FC_SEED=26112801 FC_PATH='' node --test --test-name-pattern='^P1 ' .kiro/specs/speccoven-core/properties.test.mjs
+```
+
+### Handoff gate
+
+```text
+$ speccoven handoff --from T-01 --to T-02
+{"task_id":"T-01","task_type":"code","task_checked":false,"verdict":"STALE_EVIDENCE","checks":[{"check_id":"test","command":"npm test","status":"STALE","exit_code":0,"commit_drift":null,"file_drift":[{"path":"src/greet.js","recorded":{"sha256":"af4e7da54efcad66f3fbe3e68a212ae689ffd99ad908206bca0b5e22b9be06bd","mode":"100644"},"current":{"sha256":"2a9deac6106d1b0a168249dfded28fe1ab94809e0e9bc1c24b85c3c95cad1e05","mode":"100644"}}]}],"changed_paths":["src/greet.js"],"unscoped_paths":[]}
+exit: 1
+
+$ speccoven handoff --from T-01 --to T-02
+{"verdict":"VALID","handoff":{"from_task_id":"T-01","to_task_id":"T-02","source_commit_sha":"65217cd322e8b3111129b0052e7faeeda4d6e3c8","evidence_bundle":".speccoven/out/T-01/evidence-bundle.json","target_tasks_file":".kiro/specs/demo/tasks.md"}}
+exit: 0
+```

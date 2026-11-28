@@ -1,0 +1,20 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "SpecCoven completion gate",
+      "description": "Verify evidence before a managed checkbox is completed through a Kiro file edit.",
+      "trigger": "PreToolUse",
+      "matcher": "^(str_replace|fs_write|fs_append)$",
+      "action": { "type": "command", "command": "node dist/local/kiro-hook.js" },
+      "timeout": 10
+    },
+    {
+      "name": "SpecCoven save check",
+      "description": "Report stale evidence and out-of-scope edits after an agent saves a file.",
+      "trigger": "PostFileSave",
+      "action": { "type": "command", "command": "node dist/local/kiro-hook.js" },
+      "timeout": 10
+    }
+  ]
+}

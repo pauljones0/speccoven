@@ -40,7 +40,9 @@ Show the per-check reason and exact before/current hashes for each drifted path,
 
 ## Kiro and handoff
 
-Use a Kiro Pre Tool Use command hook on the supported spec completion action and a File Save hook for agent-initiated edits. Confirm the actual task status payload and failure behavior on Kiro CLI V3 when implementing the hooks. Invoke `verify` using the managed task ID and let a failed result block the supported completion action. The on-save hook reports drift after the edit. A single local `handoff --from T-01 --to T-02` emits a brief only for a source verdict of `VALID`. Include the verified task ID, evidence location, and target task.
+The Kiro `PreToolUse` hook examines file edits to a managed `tasks.md` and invokes `verify` for each task moving to `[x]`. A failing verdict stops the tool before it writes the checkbox. Save substantive task text changes and rerun checks before completing the task. The `PostFileSave` hook runs after Kiro edits a file and publishes diagnostics under `.speccoven/out/last-save-report.json`, where Kiro can read the changed path and prior/current hashes. Shell and editor changes enter the same comparison on explicit verification or handoff.
+
+The local `handoff --from T-01 --to T-02` command emits a brief only for a source verdict of `VALID`. Its brief contains the task IDs, source commit, evidence location, and target task list. See the [Kiro live acceptance transcript](../../../SPIKE_LOG.md#2026-11-28--phase-2-kiro-integration).
 
 Dogfood by gathering receipts for managed tasks on SpecCoven itself and verifying the checkbox transition. Keep the CLI-generated receipt and matching manifest as a paired capture. Document which commit they describe, since a later commit that archives them changes HEAD.
 

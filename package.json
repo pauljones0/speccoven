@@ -13,7 +13,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build --silent && node --test test/*.test.mjs",
+    "test": "npm run build --silent && node --test test/*.test.mjs .kiro/specs/speccoven-core/properties.test.mjs",
+    "test:properties": "npm run build --silent && node --test .kiro/specs/speccoven-core/properties.test.mjs",
     "prepack": "npm run build"
   },
   "engines": {
@@ -22,6 +23,7 @@
   "license": "MIT",
   "devDependencies": {
     "@types/node": "22.20.7",
+    "fast-check": "4.11.0",
     "typescript": "5.9.3"
   }
 }

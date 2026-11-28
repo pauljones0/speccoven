@@ -2,7 +2,7 @@
 
 SpecCoven checks whether required tests passed on the Git and working-tree state you are about to mark complete. It reports the paths that drifted since a check ran and the edits that fall outside the task's approved scope. The browser Receipt Verifier applies the same rules to a receipt and a supplied current-state manifest.
 
-The Phase 1 CLI is available. See the [live stale-evidence transcript](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike), the [Kiro spec](.kiro/specs/speccoven-core/requirements.md), and the [release plan](PLAN.md).
+The CLI and Kiro hooks are available. See the [live stale-evidence transcript](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike), the [Kiro spec](.kiro/specs/speccoven-core/requirements.md), and the [release plan](PLAN.md).
 
 ## Use the CLI
 
@@ -45,5 +45,17 @@ Use `run` with a trusted local command that exactly matches the policy. Check ou
 Scope auditing covers Git-reported committed, staged, unstaged, and nonignored untracked edits. The CLI hashes the exact bytes of watched regular files and rejects unsupported watched files, unresolved index conflicts, and Git index flags that can hide edits. The command and Git observations describe the sampled state. Evaluating whether a natural-language requirement is satisfied takes independent review.
 
 The task owner can extend scope by appending an `approved_scope_amendments` entry with `amendment_id`, `paths`, `approved_by`, `approved_at` in UTC, and `reason`. Earlier entries and receipts remain available for audit. A commit changes HEAD and calls for fresh check evidence.
+
+## Kiro workflow
+
+Build with `npm test`, then open the trusted checkout in Kiro CLI V3. The [completion hook](.kiro/hooks/speccoven.json) checks a proposed `[x]` change to a managed task through Kiro's file tools. The save hook writes `.speccoven/out/last-save-report.json` with the saved path and any drift or scope findings. [Steering](.kiro/steering/epistemic-rules.md) tells Kiro to read the matching report. The CLI and handoff also verify changes made through the shell or another editor.
+
+```sh
+speccoven handoff --from T-01 --to T-02
+```
+
+A `VALID` source verdict emits a brief with the target task, source commit, and evidence path. Other verdicts return the source verification result and exit nonzero. The brief is data a reviewer can pass to the next task.
+
+The [four fast-check properties](.kiro/specs/speccoven-core/properties.test.mjs) link directly to the EARS criteria for stale evidence, verification-only tasks, fresh reruns, and scope amendments. `npm run test:properties` runs them independently. The [Kiro acceptance transcript](SPIKE_LOG.md#2026-11-28--phase-2-kiro-integration) records an actual agent save, a refused checkbox edit, and a successful edit after recapturing evidence. SpecCoven's [own task receipts and manifests](.kiro/specs/speccoven-core/evidence/phase-2/) record the archived point of verification.
 
 Built for the Kiroween 2026 Frankenstein category. Released under the [MIT License](LICENSE).

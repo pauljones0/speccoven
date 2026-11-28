@@ -9,6 +9,7 @@ import { verifyEvidence } from '../dist/core/verify.js';
 import { captureManifest } from '../dist/local/repository.js';
 
 const executable = fileURLToPath(new URL('../bin/speccoven.js', import.meta.url));
+const hookExecutable = fileURLToPath(new URL('../dist/local/kiro-hook.js', import.meta.url));
 const testOutput = fileURLToPath(new URL('../.speccoven/out/', import.meta.url));
 const tasksFile = '.kiro/specs/fixture/tasks.md';
 const policyFile = '.kiro/specs/fixture/task-policy.json';
@@ -43,7 +44,7 @@ function fixture(t, { taskType = 'code', checks = [checkDefinition] } = {}) {
   write('src-other/notes.txt', 'original\n');
   write('package.json', '{"type":"module"}\n');
   write('test/check.mjs', "import assert from 'node:assert/strict';\nimport { value } from '../src/value.js';\nassert.equal(typeof value, 'number');\nconsole.log('fixture test passed');\n");
-  write(tasksFile, '# Fixture\n\n- [ ] 1. T-01 Check a value\n');
+  write(tasksFile, '# Fixture\n\n- [ ] 1. T-01 Check a value\n- [ ] 2. T-02 Continue from the value\n');
   write('.gitignore', '/.speccoven/out/\n');
   git('add', '.');
   git('commit', '--quiet', '-m', 'Create fixture');
@@ -58,6 +59,7 @@ function fixture(t, { taskType = 'code', checks = [checkDefinition] } = {}) {
       required_checks: checks,
     }],
   };
+  policy.tasks.push({ ...policy.tasks[0], task_id: 'T-02', task_type: 'code', approved_scope_amendments: [] });
   const writePolicy = () => write(policyFile, JSON.stringify(policy));
   writePolicy();
   git('add', '--', policyFile);
@@ -69,8 +71,14 @@ function fixture(t, { taskType = 'code', checks = [checkDefinition] } = {}) {
     return { json: JSON.parse(result.stdout), stderr: result.stderr };
   }
 
+  function hook(event, exit = 0) {
+    const result = spawnSync(process.execPath, [hookExecutable], { cwd: root, encoding: 'utf8', input: JSON.stringify(event) });
+    assert.equal(result.status, exit, result.stdout + result.stderr + String(result.error ?? ''));
+    return result;
+  }
+
   return {
-    root, write, git, policy, writePolicy, cli,
+    root, write, git, policy, writePolicy, cli, hook,
     run: (command = testCommand, exit = 0, options) => cli(['run', '--task', 'T-01', '--cmd', command], exit, options),
     verify: (exit = 0) => cli(['verify', '--task', 'T-01'], exit).json,
     read: (path) => readFileSync(join(root, path), 'utf8'),
@@ -245,4 +253,62 @@ test('unknown commands, malformed bundles, and masked Git index paths fail close
   repo.git('update-index', '--assume-unchanged', '--', 'src-other/notes.txt');
   repo.write('src-other/notes.txt', 'hidden edit\n');
   assert.match(repo.verify(2).error, /index flag h/);
+});
+
+test('Kiro edit payloads block stale completion and allow a fresh checkbox-only edit', (t) => {
+  const repo = fixture(t);
+  const complete = {
+    hook_event_name: 'PreToolUse', tool_name: 'str_replace',
+    tool_input: { path: join(repo.root, tasksFile), oldStr: '- [ ] 1. T-01', newStr: '- [x] 1. T-01', replace_all: false },
+  };
+  repo.run();
+  repo.write(sourceFile, editedSource);
+  const saved = repo.hook({ hook_event_name: 'PostFileSave', file_path: join(repo.root, sourceFile) });
+  assert.match(saved.stdout, /STALE_EVIDENCE/);
+  assert.match(saved.stdout, /src\/value\.js/);
+  const saveReport = JSON.parse(repo.read('.speccoven/out/last-save-report.json'));
+  assert.equal(saveReport.file_path, sourceFile);
+  assert.equal(saveReport.diagnostics[0].verification.verdict, 'STALE_EVIDENCE');
+  assert.match(repo.hook(complete, 2).stderr, /SpecCoven blocked T-01:.*STALE_EVIDENCE/);
+  assert.match(repo.read(tasksFile), /^- \[ \] 1\. T-01 /m);
+
+  repo.run();
+  repo.hook({ hook_event_name: 'PostFileSave', file_path: join(repo.root, sourceFile) });
+  assert.deepEqual(JSON.parse(repo.read('.speccoven/out/last-save-report.json')).diagnostics, []);
+  assert.match(repo.hook(complete).stdout, /SpecCoven allowed T-01: VALID/);
+  const overwrite = {
+    hook_event_name: 'PreToolUse', tool_name: 'fs_write',
+    tool_input: { path: tasksFile, text: repo.read(tasksFile).replace('- [ ] 1.', '- [x] 1.') },
+  };
+  assert.match(repo.hook(overwrite).stdout, /SpecCoven allowed T-01: VALID/);
+  overwrite.tool_input.text = overwrite.tool_input.text.replace('Check a value', 'Change the goal');
+  assert.match(repo.hook(overwrite, 2).stderr, /Save task text changes/);
+});
+
+test('handoff emits a brief only from a source whose current verdict is VALID', (t) => {
+  const repo = fixture(t);
+  const args = ['handoff', '--from', 'T-01', '--to', 'T-02'];
+  const missing = repo.cli(args, 1).json;
+  assert.equal(missing.verdict, 'MISSING_EVIDENCE');
+  assert.equal(missing.handoff, undefined);
+  repo.run();
+  repo.write(sourceFile, editedSource);
+  const stale = repo.cli(args, 1).json;
+  assert.equal(stale.verdict, 'STALE_EVIDENCE');
+  assert.equal(stale.handoff, undefined);
+  repo.run();
+  const current = repo.cli(args).json;
+  assert.equal(current.verdict, 'VALID');
+  assert.deepEqual(current.handoff, {
+    from_task_id: 'T-01', to_task_id: 'T-02', source_commit_sha: repo.git('rev-parse', 'HEAD'),
+    evidence_bundle: bundleFile, target_tasks_file: tasksFile,
+  });
+});
+
+test('a verification-only pass does not qualify for a handoff brief', (t) => {
+  const repo = fixture(t, { taskType: 'verification' });
+  repo.run();
+  const result = repo.cli(['handoff', '--from', 'T-01', '--to', 'T-02'], 1).json;
+  assert.equal(result.verdict, 'VERIFICATION_ONLY_PASS');
+  assert.equal(result.handoff, undefined);
 });

@@ -13,3 +13,7 @@
 **Revisit if** the Phase 1 positive or negative control fails, or measured verification of the demo tree misses the 200 ms target after a deep dive. Capture the measurements and decision in [SPIKE_LOG.md](SPIKE_LOG.md).
 
 **Phase 1 result.** The installed CLI reported the exact drifted path and hashes, and a fresh check restored validity. The slowest of 40 CLI verification samples was 39.60 ms. [Spike transcript and measurements](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike)
+
+## 2026-11-28 — Kiro save diagnostics
+
+Keep `PostFileSave` as the trigger. Write its latest path and diagnostics to an ignored local JSON file and use Kiro steering to read it. On CLI 3.7.1, the headless stream exposed hook status and completion blocks, while the save command's text was absent from the stream. The JSON file made the actual verifier output available to the agent with one regular file read. [Live experiment](SPIKE_LOG.md#2026-11-28--phase-2-kiro-integration)

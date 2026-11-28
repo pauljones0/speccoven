@@ -4,7 +4,7 @@ Run tasks in phase order. Use the `T-XX` identifier when invoking SpecCoven and 
 
 ## Phase 1 — CLI spike
 
-The [live spike transcript](../../../SPIKE_LOG.md) records the Phase 1 checks on the demo repository. Collect this repository's task receipts during T-07.
+The [live spike transcript](../../../SPIKE_LOG.md) records the Phase 1 checks on the demo repository. See the [archived SpecCoven receipts](evidence/phase-2/) for T-01 through T-07.
 
 - [ ] 1. T-01 Capture a required check against Git and working-tree hashes
   - `task_type: code`. Define the versioned inputs and add local task policy, Git capture, and `speccoven run`. Verify that success, failure, and a change during execution yield distinct recorded observations.
@@ -22,7 +22,7 @@ The [live spike transcript](../../../SPIKE_LOG.md) records the Phase 1 checks on
   - `task_type: code`. After T-02 and the phase checkpoint, implement P1–P4 with fast-check in this spec directory. Run the suite and record the replay instructions for any counterexample.
   - _Requirements: 2.2, 2.4, 2.5, 3.2_
 - [ ] 5. T-05 Verify completion and watched saves from Kiro
-  - `task_type: code`. After T-02 and the phase checkpoint, commit hook definitions under `.kiro/hooks/`. Exercise a passing and a stale completion through Kiro's supported spec tool, and confirm that an agent-initiated watched save reports drift.
+  - `task_type: code`. After T-02 and the phase checkpoint, commit hook definitions under `.kiro/hooks/`. Exercise a passing and a stale completion through Kiro's built-in Edit tool, and confirm that the agent reads a save report naming the changed path.
   - _Requirements: 4.1, 4.2_
 - [ ] 6. T-06 Gate one handoff on the source task
   - `task_type: code`. After T-02 and the phase checkpoint, add `speccoven handoff --from T-01 --to T-02`. Check that stale evidence returns nonzero and only a source `VALID` verdict emits the brief.

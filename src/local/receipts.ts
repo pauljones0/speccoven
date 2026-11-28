@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EvidenceInputError, outputDirectory } from '../core/evidence.js';
 import type { EvidenceBundle } from '../core/evidence.js';
@@ -9,9 +9,11 @@ export function receiptPath(taskId: string): string {
   return `${outputDirectory}/${taskId}/evidence-bundle.json`;
 }
 
-function outputPath(root: string, taskId: string, create: boolean): string {
+function outputPath(root: string, taskId: string | undefined, create: boolean): string {
+  const parts = outputDirectory.split('/');
+  if (taskId) parts.push(taskId);
   let directory = root;
-  for (const segment of `${outputDirectory}/${taskId}`.split('/')) {
+  for (const segment of parts) {
     directory = join(directory, segment);
     if (create) {
       try {
@@ -56,15 +58,20 @@ export function readReceipt(root: string, taskId: string): unknown {
   return file ? readJson(file.bytes, path) : undefined;
 }
 
-export function writeReceipt(root: string, bundle: EvidenceBundle): void {
-  const directory = outputPath(root, bundle.task_id, false);
-  const target = join(root, receiptPath(bundle.task_id));
-  const temporary = join(directory, `.receipt-${randomUUID()}.json`);
-  writeFileSync(temporary, `${JSON.stringify(bundle, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
+function writeJson(directory: string, filename: string, value: object): void {
+  const temporary = join(directory, `.write-${randomUUID()}.json`);
   try {
-    renameSync(temporary, target);
-  } catch (error) {
-    unlinkSync(temporary);
-    throw error;
+    writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
+    renameSync(temporary, join(directory, filename));
+  } finally {
+    rmSync(temporary, { force: true });
   }
+}
+
+export function writeReceipt(root: string, bundle: EvidenceBundle): void {
+  writeJson(outputPath(root, bundle.task_id, false), 'evidence-bundle.json', bundle);
+}
+
+export function writeSaveReport(root: string, report: object): void {
+  writeJson(outputPath(root, undefined, true), 'last-save-report.json', report);
 }

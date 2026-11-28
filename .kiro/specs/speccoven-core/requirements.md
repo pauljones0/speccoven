@@ -35,7 +35,7 @@ SpecCoven gives spec-driven coding teams a way to check whether the evidence for
 
 **User story.** As a Kiro user, I want fresh evidence checked at the point of completion and a handoff that halts on a failing source task.
 
-1. WHEN Kiro attempts to complete a managed task through its supported spec update tool, THE System SHALL invoke `speccoven verify` before accepting the completion action.
+1. WHEN a Kiro file edit attempts to check off a managed task, THE System SHALL invoke `speccoven verify` before accepting the checkbox change.
 2. WHEN Kiro saves a watched file through a supported agent action, THE System SHALL invoke `speccoven verify` and expose any stale or unscoped evidence to the agent.
 3. WHEN a user invokes `speccoven handoff --from T-01 --to T-02`, THE System SHALL emit a handoff brief only when the source task verifies as `VALID` and otherwise exit nonzero with the verification result.
 
