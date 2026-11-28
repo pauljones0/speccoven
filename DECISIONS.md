@@ -11,3 +11,5 @@
 **Decision.** Use pure JSON and SHA-256 manifests. Comparing actual digests and the recorded HEAD against a separately captured current manifest detects the stale-test case, including an edit made after tests passed. Per-path records make the result explainable, and the evaluator can run locally without a service. Authenticity of the capture and test execution depends on the source of the supplied files.
 
 **Revisit if** the Phase 1 positive or negative control fails, or measured verification of the demo tree misses the 200 ms target after a deep dive. Capture the measurements and decision in [SPIKE_LOG.md](SPIKE_LOG.md).
+
+**Phase 1 result.** The installed CLI reported the exact drifted path and hashes, and a fresh check restored validity. The slowest of 40 CLI verification samples was 39.60 ms. [Spike transcript and measurements](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike)

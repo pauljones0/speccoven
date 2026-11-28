@@ -4,7 +4,7 @@
 
 ## Credits
 
-- [ ] Request the 4,000 credits by Tuesday, Dec 1 at 2:00 PM CST (12:00 PM PST). [Kiroween resources and credit request](https://kiroween.devpost.com/resources/)
+- [x] Request the 4,000 credits by Tuesday, Dec 1 at 2:00 PM CST (12:00 PM PST). [Kiroween resources and credit request](https://kiroween.devpost.com/resources/)
 - [ ] Redeem approved credits by Friday, Dec 4.
 
 ## Required submission

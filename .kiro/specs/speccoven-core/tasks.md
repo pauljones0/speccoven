@@ -4,6 +4,8 @@ Run tasks in phase order. Use the `T-XX` identifier when invoking SpecCoven and 
 
 ## Phase 1 — CLI spike
 
+The [live spike transcript](../../../SPIKE_LOG.md) records the Phase 1 checks on the demo repository. Collect this repository's task receipts during T-07.
+
 - [ ] 1. T-01 Capture a required check against Git and working-tree hashes
   - `task_type: code`. Define the versioned inputs and add local task policy, Git capture, and `speccoven run`. Verify that success, failure, and a change during execution yield distinct recorded observations.
   - _Requirements: 1.1, 1.2, 1.3, 1.4_

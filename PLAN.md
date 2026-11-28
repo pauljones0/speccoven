@@ -5,8 +5,8 @@ Work started November 28, 2026 in a fresh repository. Submit by Friday, December
 | Phase | Target | Status | Exit condition |
 | --- | --- | --- | --- |
 | 0 — Preflight | Nov 28 | Complete | Verify local tooling and commit the MIT-licensed skeleton, requirements-first spec, steering, and living records. |
-| 1 — CLI spike | Nov 28–29 | Awaiting confirmation | In a real demo repo, run a passing check, edit one scoped line, check off the task, and get a nonzero `STALE_EVIDENCE` result with the changed hashes. Log exact output, exit codes, controls, and timings. Pause for GO / NARROW. |
-| 2 — Properties, hooks, handoff | Nov 30–Dec 1 | Planned | Run the four requirement-linked fast-check properties. Exercise both Kiro hooks, a blocked and allowed handoff, and real receipts on this repo. |
+| 1 — CLI spike | Nov 28–29 | Complete | The installed CLI rejected the one-line post-test edit and named both hashes. A rerun restored `VALID`. See the [live transcript and timings](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike). |
+| 2 — Properties, hooks, handoff | Nov 30–Dec 1 | Awaiting GO / NARROW | Run the four requirement-linked fast-check properties. Exercise both Kiro hooks, a blocked and allowed handoff, and real receipts on this repo. |
 | 3 — Browser verifier | Dec 1–2 | Planned | Deploy the static app. Upload real pairs and exercise the four CLI-generated fixtures and edit toggle. Confirm CLI/browser parity, error handling, and performance. |
 | 4 — Submission | Dec 3–4 | Planned | Verify the public repo, publish the demo materials, complete the Kiro usage write-up, and confirm the Working App URL works in a clean browser session. |
 
