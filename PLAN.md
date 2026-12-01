@@ -8,7 +8,7 @@ Work started November 28, 2026 in a fresh repository. Submit by Friday, December
 | 1 — CLI spike | Nov 28–29 | Complete | The installed CLI rejected the one-line post-test edit and named both hashes. A rerun restored `VALID`. See the [live transcript and timings](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike). |
 | 2 — Properties, hooks, handoff | Nov 30–Dec 1 | Complete | Live Kiro completion and save checks, the four fast-check properties, and the handoff gate passed. [Seven self-verification pairs](.kiro/specs/speccoven-core/evidence/phase-2/) are archived. |
 | 3 — Browser verifier | Dec 1–2 | Complete | All four pairs matched CLI diagnoses in the browser. A real upload and live hash change passed on the [public Working App](https://pauljones0.github.io/speccoven/) in incognito. |
-| 4 — Submission | Dec 3–4 | Planned | Verify the public repo, publish the demo materials, complete the Kiro usage write-up, and confirm the Working App URL works in a clean browser session. |
+| 4 — Submission | Dec 3–4 | In progress | The [demo walkthrough](DEMO_WALKTHROUGH.md) and [Devpost draft](DEVPOST_DRAFT.md) are ready locally. Record and publish the demo, link any bonus entries, and submit. |
 
 The release consists of a local CLI, one deterministic TypeScript evaluator shared with the browser, a Kiro completion and save integration, and one gated handoff. Use the [Kiro task list](.kiro/specs/speccoven-core/tasks.md) for the build order.
 

@@ -14,8 +14,8 @@
 - [x] Publish the repository on GitHub and verify public visibility and detected MIT license. [SpecCoven on GitHub](https://github.com/pauljones0/speccoven)
 - [x] Verify that the full `/.kiro/` tree is committed, including EARS requirements, design, tasks, steering, hooks, and runnable property tests. Check root and global ignore rules.
 - [x] Provide the public Working App URL. Incognito accepted a real upload and the toggle changed its verdict. [Working App](https://pauljones0.github.io/speccoven/)
-- [ ] Publish a public YouTube demo under three minutes. Show the stale CLI result, Kiro integration and gated handoff, live browser recomputation, and committed Kiro artifacts. Aim for two minutes.
-- [ ] Finish the Kiro usage write-up. Cite real spec-driven changes, steering decisions, hook behavior, property-test results, and evidence from dogfooding.
+- [ ] Publish a public YouTube demo under three minutes. Use the [two-minute walkthrough](DEMO_WALKTHROUGH.md) for the stale CLI result, Kiro hook and handoff, live browser recomputation, and committed Kiro artifacts.
+- [x] Finish the local Kiro usage write-up with links to the spec, steering, hook behavior, property tests, and dogfood receipts. [Devpost draft](DEVPOST_DRAFT.md#how-kiro-was-used)
 - [ ] Add the project description, Working App URL, GitHub URL, YouTube URL, and Kiro usage write-up to the Frankenstein submission. Submit before the deadline.
 
 ## Bonuses

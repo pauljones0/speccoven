@@ -298,3 +298,11 @@ The verifier samples include structural validation and comparison. Toggle sample
 GitHub reported public visibility and the MIT license for the submission repository. Pages successfully built and published the static app from `7d4d491e79ddbf66da2a89913e06d1acb61a14b0`. [Public repository](https://github.com/pauljones0/speccoven) · [Deployment run](https://github.com/pauljones0/speccoven/actions/runs/46201739244)
 
 Opened the Working App in incognito. The initial fixture rendered `VALID` and the page, verifier modules, stylesheet, and fixture files loaded successfully. Uploaded the actual T-08 `evidence-bundle.json` and `current-state-manifest.json` captured by `npm test` and `speccoven snapshot` on SpecCoven at that same commit. The app then displayed `VALID` → `STALE_EVIDENCE` → `VALID` as the switch was enabled and cleared. It named `src/cli.ts` and showed the recorded SHA-256 `fa090dbb7a318e8e754ff44e016291808fc7956b14d77932122c71fa9e86a9c3` and simulated SHA-256 `5fb68c402a5f359aa1bc6ee16fc2c820a29f349ca46116dc0990923b77e1f403`. Uploading and toggling issued zero resource requests. [Working App](https://pauljones0.github.io/speccoven/)
+
+## 2026-11-30 — Phase 4 demo rehearsal
+
+Cloned the preserved Phase 2 fixture at `65217cd` into a disposable directory. The CLI recorded a stable pass and verified `VALID`. A one-line edit to `src/greet.js` produced a stale save report, made the completion hook exit 2, and made `handoff` exit 1 without a brief. The task file stayed unchecked. A fresh check allowed the hook and handoff, and `snapshot` exported the matching manifest. This rehearsal supplied the events directly to the hook entry point. The [recorded Kiro run](#live-kiro-acceptance) provides the live tool-call evidence.
+
+The four properties passed again. The compiled verifier reproduced `VALID` → `STALE_EVIDENCE` at `src/cli.ts` → `VALID` with the archived T-08 pair. The anonymous responses for the public index, app script, and both default fixture JSON files matched their checked-in SHA-256 digests. [Working App](https://pauljones0.github.io/speccoven/)
+
+The [recording walkthrough](DEMO_WALKTHROUGH.md) and [Devpost draft](DEVPOST_DRAFT.md) are ready for Phase 4.
