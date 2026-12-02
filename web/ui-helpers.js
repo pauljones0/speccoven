@@ -87,29 +87,20 @@ export function hashDnaStrip(sha256) {
   return strip;
 }
 
-export function diffHashCode(shaA, shaB) {
+export function formatHashCode(sha) {
   const code = el('code', undefined, 'hash-code');
-  if (!shaA) {
-    code.textContent = shaB === null ? 'File missing' : 'Outside this observation';
+  if (typeof sha !== 'string' || sha.length !== 64) {
+    code.textContent = sha ?? 'Unavailable';
     return code;
   }
-  if (typeof shaA !== 'string' || typeof shaB !== 'string' || shaA.length !== 64 || shaB.length !== 64) {
-    code.textContent = shaA;
-    return code;
-  }
-  for (let i = 0; i < 64; i += 4) {
-    const chunkA = shaA.slice(i, i + 4);
-    const chunkB = shaB.slice(i, i + 4);
-    if (chunkA !== chunkB) {
-      code.append(el('mark', chunkA, 'hash-diff'));
-    } else {
-      code.append(el('span', chunkA, 'hash-chunk'));
-    }
-  }
+  code.append(
+    el('span', sha.slice(0, 8), 'hash-lead'),
+    el('span', sha.slice(8), 'hash-tail'),
+  );
   return code;
 }
 
-export function describeFileValue(file, peerFile) {
+export function describeFileValue(file, peerFile, showDriftBadge = false) {
   const wrapper = el('div', undefined, 'hash-visual');
   if (!file) {
     wrapper.append(hashDnaStrip(null), el('code', 'Outside this observation', 'hash-code muted-code'));
@@ -123,10 +114,24 @@ export function describeFileValue(file, peerFile) {
   const peerDigest = peerFile?.comparison_sha256 ?? peerFile?.sha256 ?? null;
   wrapper.append(
     hashDnaStrip(activeDigest),
-    diffHashCode(activeDigest, peerDigest),
+    formatHashCode(activeDigest),
     el('span', `mode ${file.mode}`, 'mode-badge'),
   );
+  if (showDriftBadge && peerDigest && peerDigest !== activeDigest) {
+    wrapper.append(el('span', 'DRIFTED', 'drift-badge'));
+  }
   return wrapper;
+}
+
+function renderSourceDiffBlock(diffLines) {
+  if (!diffLines?.length) return null;
+  const box = el('div', undefined, 'source-diff');
+  for (const entry of diffLines) {
+    const prefix = entry.type === 'del' ? '- ' : entry.type === 'add' ? '+ ' : '  ';
+    const rowClass = entry.type === 'del' ? 'diff-line diff-line-del' : entry.type === 'add' ? 'diff-line diff-line-add' : 'diff-line diff-line-ctx';
+    box.append(el('div', `${prefix}${entry.text}`, rowClass));
+  }
+  return box;
 }
 
 export function checkReason(check) {
@@ -227,7 +232,7 @@ export function renderCheckCards(container, result, bundle) {
   container.replaceChildren(...cards);
 }
 
-export function renderFileFindings(container, section, result, manifest) {
+export function renderFileFindings(container, section, result, manifest, sourceDiffs) {
   const cards = [];
   const reported = new Set();
 
@@ -244,16 +249,20 @@ export function renderFileFindings(container, section, result, manifest) {
       const badge = el('span', outside ? 'Stale + Out of scope' : `${context} · ${check.check_id}`, 'file-badge');
       badge.dataset.tone = outside ? 'bad' : 'warn';
       head.append(badge);
+      card.append(head);
+
+      const diffBlock = renderSourceDiffBlock(sourceDiffs?.get(change.path));
+      if (diffBlock) card.append(diffBlock);
 
       const comparison = el('dl', undefined, 'hash-pair');
       comparison.append(
-        detailRow('Recorded SHA-256', describeFileValue(change.recorded, change.current)),
+        detailRow('Recorded SHA-256', describeFileValue(change.recorded, change.current, false)),
         detailRow(
           check.status === 'UNSTABLE' ? 'Post-check SHA-256' : 'Current SHA-256',
-          describeFileValue(change.current, change.recorded),
+          describeFileValue(change.current, change.recorded, true),
         ),
       );
-      card.append(head, comparison);
+      card.append(comparison);
       cards.push(card);
       reported.add(change.path);
     }
@@ -270,10 +279,14 @@ export function renderFileFindings(container, section, result, manifest) {
     const badge = el('span', outside ? 'Outside approved scope' : 'Edited in approved scope', 'file-badge');
     badge.dataset.tone = outside ? 'bad' : 'good';
     head.append(badge);
+    card.append(head);
+
+    const diffBlock = renderSourceDiffBlock(sourceDiffs?.get(path));
+    if (diffBlock) card.append(diffBlock);
 
     const comparison = el('dl', undefined, 'hash-pair');
-    comparison.append(detailRow('Current SHA-256', describeFileValue(files.get(path), null)));
-    card.append(head, comparison);
+    comparison.append(detailRow('Current SHA-256', describeFileValue(files.get(path), null, false)));
+    card.append(comparison);
     cards.push(card);
   }
 
@@ -417,9 +430,10 @@ export function renderProvenanceGraph(container, { binding, bundle, manifest, re
     });
   }
 
-  const stepX = 160;
-  const startX = 82;
-  const width = Math.max(760, startX * 2 + Math.max(0, nodes.length - 1) * stepX);
+  const stepX = 158;
+  const span = Math.max(0, nodes.length - 1) * stepX;
+  const width = Math.max(720, span + 180);
+  const startX = (width - span) / 2;
   const height = 136;
   const cy = 54;
 

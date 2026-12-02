@@ -9,6 +9,12 @@ SpecCoven is a **Frankenstein verification chimera** for spec-driven AI coding w
 
 Try the [Chimera Lab & Forensic Verifier](https://pauljones0.github.io/speccoven/). See the [live stale-evidence transcript](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike), the [Kiro spec](.kiro/specs/speccoven-core/requirements.md), and the [release plan](PLAN.md).
 
+### Live Chimera Lab & Forensic Verifier
+
+| Live Specimen Lab (`STALE_EVIDENCE` + Kiro gate block) | Forensic Verifier (5 CLI fixtures, dogfood archive, Hash DNA diff) |
+| --- | --- |
+| ![SpecCoven Live Specimen Lab showing STALE_EVIDENCE, inline source diff, and blocked Kiro hook](docs/images/chimera-lab.png) | ![SpecCoven Forensic Verifier showing STALE_EVIDENCE, provenance timeline, and SHA-256 DNA comparison](docs/images/forensic-verifier.png) |
+
 ## Use the CLI
 
 Build and test with Node.js 22 or newer and Git.

@@ -177,6 +177,34 @@ async function runTestInWorker(files) {
   }
 }
 
+function computeLineDiff(beforeText, afterText) {
+  if (beforeText === afterText) return [];
+  const splitLines = (text) => {
+    if (text === undefined) return [];
+    const lines = text.split('\n');
+    if (lines.length && lines[lines.length - 1] === '') lines.pop();
+    return lines;
+  };
+  const before = splitLines(beforeText);
+  const after = splitLines(afterText);
+  let prefix = 0;
+  while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) prefix += 1;
+  let suffix = 0;
+  while (
+    suffix < before.length - prefix &&
+    suffix < after.length - prefix &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+  const diff = [];
+  if (prefix > 0) diff.push({ type: 'ctx', text: before[prefix - 1] });
+  for (let i = prefix; i < before.length - suffix; i += 1) diff.push({ type: 'del', text: before[i] });
+  for (let i = prefix; i < after.length - suffix; i += 1) diff.push({ type: 'add', text: after[i] });
+  if (suffix > 0) diff.push({ type: 'ctx', text: before[before.length - suffix] });
+  return diff.slice(0, 12);
+}
+
 export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
   const root = document.getElementById('panel-lab');
   if (!root) return { getCurrentVerdict: () => null };
@@ -199,9 +227,17 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
     editorStatus: document.getElementById('lab-editor-status'),
     taskTypeSelect: document.getElementById('lab-task-type'),
     uncheckBtn: document.getElementById('lab-uncheck-btn'),
+    autoDemoBtn: document.getElementById('lab-auto-demo-btn'),
+    demoStatus: document.getElementById('lab-demo-status'),
     workerOutput: document.getElementById('lab-worker-log'),
-    gateLog: document.getElementById('lab-gate-log'),
-    handoffLog: document.getElementById('lab-handoff-log'),
+    gateCard: document.getElementById('lab-gate-card'),
+    gateSummary: document.getElementById('lab-gate-summary'),
+    gateDetails: document.getElementById('lab-gate-details'),
+    gateRaw: document.getElementById('lab-gate-raw'),
+    handoffCard: document.getElementById('lab-handoff-card'),
+    handoffSummary: document.getElementById('lab-handoff-summary'),
+    handoffDetails: document.getElementById('lab-handoff-details'),
+    handoffRaw: document.getElementById('lab-handoff-raw'),
     amendmentBox: document.getElementById('lab-amendment-box'),
     amendmentPaths: document.getElementById('lab-amendment-paths'),
     amendmentOwner: document.getElementById('lab-amendment-owner'),
@@ -214,6 +250,8 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
 
   let state;
   let evaluateSequence = 0;
+  let demoToken = 0;
+  let demoRunning = false;
 
   function createInitialState(taskType = 'code') {
     const files = new Map(Object.entries(INITIAL_FILES));
@@ -228,11 +266,12 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
       requiredChecks: [{ check_id: 'test', command: 'npm test' }],
       files,
       baseFiles: new Map(Object.entries(INITIAL_FILES)),
+      lastRunFiles: new Map(Object.entries(INITIAL_FILES)),
       committedChangedPaths: new Set(),
       lastCheckedSubstantiveTasks: maskCheckboxes(files.get(TASKS_FILE)),
       selectedPath: 'src/greet.js',
       checkRuns: [],
-      workerLog: 'Click "Run Check (Worker)" to execute test/greet.js in an isolated ES-module Web Worker.',
+      workerLog: 'Click "1. Run Check" to execute test/greet.js in an isolated ES-module Web Worker.',
       gateEvent: null,
       handoffEvent: null,
       latestBundle: null,
@@ -314,6 +353,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
       const btn = el('button', undefined, `tree-file${path === state.selectedPath ? ' active' : ''}`, {
         type: 'button',
         'data-path': path,
+        title: path,
       });
       const inScope = path === TASKS_FILE || isInScope(path, scope);
       const isChanged = changedSet.has(path);
@@ -354,19 +394,39 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
     dom.workerOutput.textContent = state.workerLog;
 
     if (state.gateEvent) {
-      dom.gateLog.dataset.tone = state.gateEvent.allowed ? 'good' : 'bad';
-      dom.gateLog.textContent = state.gateEvent.text;
+      dom.gateCard.dataset.tone = state.gateEvent.allowed ? 'good' : 'bad';
+      dom.gateSummary.replaceChildren(
+        el('span', state.gateEvent.allowed ? `ALLOWED · exit 0` : `BLOCKED · exit ${state.gateEvent.exitCode}`, `hook-badge ${state.gateEvent.allowed ? 'hook-badge-good' : 'hook-badge-bad'}`),
+        el('span', state.gateEvent.summary, 'hook-summary-text'),
+      );
+      dom.gateDetails.hidden = !state.gateEvent.raw;
+      dom.gateRaw.textContent = state.gateEvent.raw ?? '';
     } else {
-      dom.gateLog.dataset.tone = 'neutral';
-      dom.gateLog.textContent = 'Kiro PreToolUse gate ready. Click "Try Kiro [x] Gate" to test checkbox completion.';
+      dom.gateCard.dataset.tone = 'neutral';
+      dom.gateSummary.replaceChildren(
+        el('span', 'READY', 'hook-badge hook-badge-neutral'),
+        el('span', 'Click "Try Kiro [x] Gate" to simulate Kiro PreToolUse verification.', 'hook-summary-text'),
+      );
+      dom.gateDetails.hidden = true;
+      dom.gateRaw.textContent = '';
     }
 
     if (state.handoffEvent) {
-      dom.handoffLog.dataset.tone = state.handoffEvent.allowed ? 'good' : 'bad';
-      dom.handoffLog.textContent = JSON.stringify(state.handoffEvent.payload, null, 2);
+      dom.handoffCard.dataset.tone = state.handoffEvent.allowed ? 'good' : 'bad';
+      dom.handoffSummary.replaceChildren(
+        el('span', state.handoffEvent.allowed ? 'BRIEF EMITTED · exit 0' : `REFUSED · exit ${state.handoffEvent.exitCode}`, `hook-badge ${state.handoffEvent.allowed ? 'hook-badge-good' : 'hook-badge-bad'}`),
+        el('span', state.handoffEvent.summary, 'hook-summary-text'),
+      );
+      dom.handoffDetails.hidden = false;
+      dom.handoffRaw.textContent = JSON.stringify(state.handoffEvent.payload, null, 2);
     } else {
-      dom.handoffLog.dataset.tone = 'neutral';
-      dom.handoffLog.textContent = 'Handoff T-01 -> T-02 waits for a VALID verdict before emitting a brief.';
+      dom.handoffCard.dataset.tone = 'neutral';
+      dom.handoffSummary.replaceChildren(
+        el('span', 'GATED', 'hook-badge hook-badge-neutral'),
+        el('span', 'Handoff T-01 -> T-02 waits for a VALID verdict before emitting a brief.', 'hook-summary-text'),
+      );
+      dom.handoffDetails.hidden = true;
+      dom.handoffRaw.textContent = '';
     }
 
     const hasUnscoped = result.unscoped_paths.length > 0;
@@ -422,7 +482,22 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
     });
     renderScopePanel(dom.scope, binding, result);
     renderCheckCards(dom.checks, result, bundle);
-    renderFileFindings(dom.filesList, dom.fileSection, result, manifest);
+    const sourceDiffs = new Map();
+    const diffCandidates = new Set(result.changed_paths);
+    for (const check of result.checks) {
+      for (const drift of check.status === 'STALE' ? check.file_drift : check.during_check_drift?.file_drift ?? []) {
+        diffCandidates.add(drift.path);
+      }
+    }
+    for (const path of diffCandidates) {
+      const prev = state.lastRunFiles.get(path);
+      const curr = state.files.get(path);
+      if (prev !== curr) {
+        const lines = computeLineDiff(prev, curr);
+        if (lines.length) sourceDiffs.set(path, lines);
+      }
+    }
+    renderFileFindings(dom.filesList, dom.fileSection, result, manifest, sourceDiffs);
     renderJsonInspector(dom.jsonInspector, bundle, manifest);
     renderFileTree();
     renderControls(result);
@@ -433,6 +508,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
   async function runWorkerCheck() {
     const binding = currentBinding();
     const before = await buildObservation();
+    state.lastRunFiles = new Map(state.files);
     const startedAt = new Date().toISOString();
     const workerResult = await runTestInWorker(state.files);
     const finishedAt = new Date().toISOString();
@@ -474,17 +550,24 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
     const currentSubstantive = maskCheckboxes(currentTasks);
 
     if (currentSubstantive !== state.lastCheckedSubstantiveTasks) {
-      const msg = 'SpecCoven hook error: Save task text changes and rerun checks before marking a task complete';
-      state.gateEvent = { allowed: false, exitCode: 2, text: msg };
+      const msg = 'Save task text changes and rerun checks before marking a task complete.';
+      state.gateEvent = {
+        allowed: false,
+        exitCode: 2,
+        summary: msg,
+        raw: `SpecCoven hook error: ${msg}`,
+      };
       await refreshEvaluation();
       return;
     }
 
     if (!isPassingVerdict(result.verdict)) {
+      const drifted = result.changed_paths.length ? result.changed_paths.join(', ') : 'missing run';
       state.gateEvent = {
         allowed: false,
         exitCode: 2,
-        text: `SpecCoven blocked T-01 (exit 2 — tasks.md unchanged):\n${JSON.stringify(result, null, 2)}`,
+        summary: `${result.verdict} (${drifted}) — tasks.md checkbox left open [ ].`,
+        raw: `SpecCoven blocked T-01 (exit 2 — tasks.md unchanged):\n${JSON.stringify(result, null, 2)}`,
       };
       await refreshEvaluation();
       return;
@@ -496,7 +579,8 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
     state.gateEvent = {
       allowed: true,
       exitCode: 0,
-      text: `SpecCoven allowed T-01: ${result.verdict} (exit 0 — updated tasks.md checkbox to [x] without staling check)`,
+      summary: `${result.verdict} — T-01 marked [x] without staling receipt.`,
+      raw: `SpecCoven allowed T-01: ${result.verdict} (exit 0 — updated tasks.md checkbox to [x] without staling check)`,
     };
     await refreshEvaluation();
   }
@@ -505,11 +589,17 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
     await refreshEvaluation();
     const result = state.latestResult;
     if (result.verdict !== 'VALID') {
-      state.handoffEvent = { allowed: false, exitCode: 1, payload: result };
+      state.handoffEvent = {
+        allowed: false,
+        exitCode: 1,
+        summary: `Blocked on ${result.verdict} — rerun checks until VALID to unlock T-02.`,
+        payload: result,
+      };
     } else {
       state.handoffEvent = {
         allowed: true,
         exitCode: 0,
+        summary: `Issued T-01 → T-02 brief at commit ${state.latestManifest.commit_sha.slice(0, 7)}.`,
         payload: {
           verdict: result.verdict,
           handoff: {
@@ -579,13 +669,75 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function cancelAutoDemo(reason) {
+    demoToken += 1;
+    if (demoRunning) {
+      demoRunning = false;
+      dom.autoDemoBtn.textContent = '▶ Play Stale-Evidence Demo';
+      dom.autoDemoBtn.dataset.active = 'false';
+      if (reason) {
+        dom.demoStatus.textContent = reason;
+        dom.demoStatus.hidden = false;
+      }
+    }
+  }
+
+  async function runAutoDemo() {
+    if (demoRunning) {
+      cancelAutoDemo('Demo paused.');
+      return;
+    }
+    const token = ++demoToken;
+    demoRunning = true;
+    dom.autoDemoBtn.textContent = '■ Stop Demo';
+    dom.autoDemoBtn.dataset.active = 'true';
+    dom.demoStatus.hidden = false;
+
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const steps = [
+      ['Step 1/6 · Resetting specimen & running Worker check (VALID)...', async () => {
+        state = createInitialState('code');
+        syncEditor();
+        await runWorkerCheck();
+      }],
+      ['Step 2/6 · Sneaking 1-line edit ("world" -> "friend") -> STALE_EVIDENCE...', sneakOneLineEdit],
+      ['Step 3/6 · Agent attempts Kiro [x] edit -> BLOCKED (exit 2)...', triggerKiroGate],
+      ['Step 4/6 · Rerunning tests in Web Worker -> VALID restored...', runWorkerCheck],
+      ['Step 5/6 · Retrying Kiro [x] edit -> ALLOWED (exit 0)...', triggerKiroGate],
+      ['Step 6/6 · Emitting gated handoff brief T-01 -> T-02...', triggerHandoff],
+    ];
+
+    try {
+      for (let i = 0; i < steps.length; i += 1) {
+        if (token !== demoToken) return;
+        const [label, fn] = steps[i];
+        dom.demoStatus.textContent = label;
+        await fn();
+        if (token !== demoToken) return;
+        if (i < steps.length - 1) await pause(1150);
+      }
+      if (token === demoToken) {
+        demoRunning = false;
+        dom.autoDemoBtn.textContent = '▶ Play Stale-Evidence Demo';
+        dom.autoDemoBtn.dataset.active = 'false';
+        dom.demoStatus.textContent = 'Demo complete — edit src/greet.js directly or reset.';
+      }
+    } catch {
+      if (token === demoToken) cancelAutoDemo('Demo interrupted.');
+    }
+  }
+
   dom.editor.addEventListener('input', () => {
     if (dom.editor.readOnly) return;
+    cancelAutoDemo();
+    dom.demoStatus.hidden = true;
     state.files.set(state.selectedPath, dom.editor.value);
     void refreshEvaluation();
   });
 
   dom.taskTypeSelect.addEventListener('change', async () => {
+    cancelAutoDemo();
+    dom.demoStatus.hidden = true;
     const nextType = dom.taskTypeSelect.value === 'verification' ? 'verification' : 'code';
     state = createInitialState(nextType);
     syncEditor();
@@ -593,6 +745,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
   });
 
   dom.uncheckBtn.addEventListener('click', () => {
+    cancelAutoDemo();
     const tasksMd = state.files.get(TASKS_FILE) ?? '';
     state.files.set(TASKS_FILE, tasksMd.replace(/^- \[[xX]\] (1\. T-01 )/m, '- [ ] $1'));
     if (state.selectedPath === TASKS_FILE) syncEditor();
@@ -634,6 +787,12 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
     const button = event.target.closest('[data-lab-action]');
     if (!button) return;
     const action = button.dataset.labAction;
+    if (action === 'auto-demo') {
+      void runAutoDemo();
+      return;
+    }
+    cancelAutoDemo();
+    dom.demoStatus.hidden = true;
     if (action === 'run-check') void runWorkerCheck();
     else if (action === 'sneak-edit') void sneakOneLineEdit();
     else if (action === 'kiro-gate') void triggerKiroGate();
