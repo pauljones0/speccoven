@@ -3,9 +3,9 @@
   "hooks": [
     {
       "name": "SpecCoven completion gate",
-      "description": "Verify evidence before a managed checkbox is completed through a Kiro file edit.",
+      "description": "Verify evidence before a managed checkbox is completed or task/evidence files are modified via shell.",
       "trigger": "PreToolUse",
-      "matcher": "^(str_replace|fs_write|fs_append|edit_file|write_file)$",
+      "matcher": "^(str_replace|fs_write|fs_append|edit_file|write_file|execute_bash|bash|shell)$",
       "action": { "type": "command", "command": "node bin/kiro-hook.js" },
       "timeout": 10
     },

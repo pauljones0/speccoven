@@ -22,7 +22,7 @@ mkdirSync(join(output, 'dogfood'), { recursive: true });
 for (const name of ['index.html', 'styles.css', 'app.js', 'lab.js', 'pbt.js', 'ui-helpers.js', 'fixtures']) {
   cpSync(join('web', name), join(output, name), { recursive: true });
 }
-for (const name of ['evidence.js', 'verify.js']) {
+for (const name of ['evidence.js', 'verify.js', 'seal.js']) {
   cpSync(join('dist/core', name), join(output, 'core', name));
 }
 

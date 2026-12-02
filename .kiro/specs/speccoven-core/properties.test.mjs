@@ -136,3 +136,47 @@ property('P4 | EARS 3.2 | an appended approval clears scope without rewriting hi
     assert.deepEqual(receipt, originalReceipt);
     assert.equal(verifyEvidence(receipt, before).verdict, 'UNSCOPED_EDIT');
   }));
+
+function permuteWithIndex(items, order) {
+  const copy = items.slice();
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = order[i % order.length] % (i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+property('P5 | EARS 6.2 | list order never alters verifyEvidence output', 26112805,
+  fc.property(
+    fileContents,
+    fc.array(fc.nat(), { minLength: 4, maxLength: 16 }),
+    fc.boolean(),
+    (contents, order, mutate) => {
+      const before = manifest(contents);
+      const receipt = bundle(before);
+      const target = mutate
+        ? edit(contents, before, { file: order[0], index: order[1], bit: order[2] % 8 })
+        : before;
+      const expected = verifyEvidence(receipt, target);
+      const shuffledManifest = {
+        ...target,
+        working_tree_file_hashes: permuteWithIndex(target.working_tree_file_hashes, order),
+        changed_paths: permuteWithIndex(target.changed_paths, order),
+      };
+      const shuffledReceipt = {
+        ...receipt,
+        check_runs: receipt.check_runs.map((run) => ({
+          ...run,
+          working_tree_file_hashes: permuteWithIndex(run.working_tree_file_hashes, order.slice(1)),
+          changed_paths: permuteWithIndex(run.changed_paths, order.slice(1)),
+          after: run.after
+            ? {
+              ...run.after,
+              working_tree_file_hashes: permuteWithIndex(run.after.working_tree_file_hashes, order.slice(2)),
+            }
+            : null,
+        })),
+      };
+      assert.deepEqual(verifyEvidence(shuffledReceipt, shuffledManifest), expected);
+    },
+  ));

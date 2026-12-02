@@ -1,10 +1,11 @@
-import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { EvidenceInputError, maskCheckboxes, outputDirectory } from '../core/evidence.js';
+import { evaluateCompletionGate, isPassingVerdict } from '../core/verify.js';
 import type { VerificationResult } from '../core/verify.js';
+import { verifyTask } from './actions.js';
 import { receiptPath, writeSaveReport } from './receipts.js';
-import { maskCheckboxes, readOptionalFile, readTaskBindings, repositoryRoot } from './repository.js';
+import { readOptionalFile, readTaskBindings, repositoryRoot } from './repository.js';
 
 type HookVerdict = VerificationResult | { verdict: 'INVALID_INPUT'; error: string };
 
@@ -21,6 +22,9 @@ type HookEvent = {
     replace_all?: boolean;
     text?: string;
     content?: string;
+    file_text?: string;
+    command?: string;
+    cmd?: string;
   };
   file_path?: string;
 };
@@ -32,14 +36,21 @@ function repositoryPath(root: string, path: string | undefined): string | undefi
   return candidate.split(sep).join('/');
 }
 
-function verify(root: string, taskId: string): { status: number; output: string; result: HookVerdict } {
-  const cli = fileURLToPath(new URL('../cli.js', import.meta.url));
-  const attempt = spawnSync(process.execPath, [cli, 'verify', '--task', taskId], { cwd: root, encoding: 'utf8' });
-  if (attempt.error || attempt.status === null || !attempt.stdout) {
-    throw new Error(`Could not run speccoven verify for ${taskId}: ${attempt.error?.message ?? attempt.stderr}`);
+function verify(root: string, taskId: string): { passing: boolean; output: string; result: HookVerdict } {
+  try {
+    const { result } = verifyTask(root, taskId);
+    return {
+      passing: isPassingVerdict(result.verdict),
+      output: JSON.stringify(result),
+      result,
+    };
+  } catch (error) {
+    if (error instanceof EvidenceInputError) {
+      const result: HookVerdict = { verdict: 'INVALID_INPUT', error: error.message };
+      return { passing: false, output: JSON.stringify(result), result };
+    }
+    throw error;
   }
-  const output = attempt.stdout.trim();
-  return { status: attempt.status, output, result: JSON.parse(output) };
 }
 
 function proposedMarkdown(event: HookEvent, current: string): string {
@@ -56,7 +67,7 @@ function proposedMarkdown(event: HookEvent, current: string): string {
     }
   }
   if (event.tool_name === 'fs_write' || event.tool_name === 'write_file') {
-    const written = input?.text ?? input?.content;
+    const written = input?.text ?? input?.content ?? input?.file_text;
     if (typeof written === 'string') return written;
   }
   if (event.tool_name === 'fs_append' && typeof input?.text === 'string') return current + input.text;
@@ -74,20 +85,60 @@ function taskList(markdown: string): { masked: string; checked: Set<string> } {
   return { masked, checked };
 }
 
+function gateShellTool(root: string, event: HookEvent): number {
+  const rawCmd = event.tool_input?.command ?? event.tool_input?.cmd ?? '';
+  const cmd = rawCmd.trim();
+  if (!cmd) return 0;
+
+  const managedTasks = readTaskBindings(root).map((b) => b.tasks_file);
+  const targetsManagedTask = managedTasks.some((file) => cmd.includes(file))
+    || /(?:^|[\s"'=/])\.kiro\/specs\/[^/\s"']+\/tasks\.md\b/.test(cmd);
+  const targetsEvidence = cmd.includes(`${outputDirectory}/`)
+    || /\bevidence-bundle\.json\b/.test(cmd);
+
+  if (!targetsManagedTask && !targetsEvidence) return 0;
+
+  // Allow pure SpecCoven invocations unless chained with mutating shell commands/redirections.
+  const withoutSafeStderr = cmd.replace(/(?:^|\s)[12]>&[12]/g, '').replace(/(?:^|\s)2>\/dev\/null\b/g, '');
+  const mutatingVerb = /\b(sed|perl|awk|tee|mv|cp|rm|truncate|chmod|python3?|node\s+-e|ruby|ed|touch|mkdir)\b/.test(withoutSafeStderr);
+  const redirection = /(?:^|[^0-9<>])>>?/.test(withoutSafeStderr);
+  const isInlineWrite = /\b(git\s+(?:checkout|restore|reset|clean)\b|printf\b|echo\b.*>)/.test(withoutSafeStderr);
+
+  if (mutatingVerb || redirection || isInlineWrite) {
+    console.error(
+      'SpecCoven blocked shell tampering against managed task/evidence files. Use Kiro Edit on tasks.md after running speccoven run/verify.',
+    );
+    return 2;
+  }
+  return 0;
+}
+
 function gateCompletion(root: string, event: HookEvent): number {
+  if (event.tool_name === 'execute_bash' || event.tool_name === 'bash' || event.tool_name === 'shell') {
+    return gateShellTool(root, event);
+  }
   const path = repositoryPath(root, event.tool_input?.path ?? event.tool_input?.file_path);
   if (!path?.startsWith('.kiro/specs/') || !path.endsWith('/tasks.md')) return 0;
   const bindings = readTaskBindings(root).filter((entry) => entry.tasks_file === path);
   if (!bindings.length) return 0;
   const current = readOptionalFile(join(root, path))?.bytes.toString('utf8') ?? '';
+  const proposed = proposedMarkdown(event, current);
   const before = taskList(current);
-  const after = taskList(proposedMarkdown(event, current));
+  const after = taskList(proposed);
   const completing = bindings.filter(({ task_id }) => !before.checked.has(task_id) && after.checked.has(task_id));
   if (!completing.length) return 0;
-  if (before.masked !== after.masked) throw new Error('Save task text changes and rerun checks before marking a task complete');
+  if (before.masked !== after.masked) {
+    throw new Error('Save task text changes and rerun checks before marking a task complete');
+  }
   for (const { task_id: id } of completing) {
     const verification = verify(root, id);
-    if (verification.status !== 0) {
+    if (verification.result.verdict === 'INVALID_INPUT') {
+      console.error(`SpecCoven blocked ${id}: ${verification.output}`);
+      return 2;
+    }
+    const decision = evaluateCompletionGate(current, proposed, id, verification.result);
+    if (!decision.allowed) {
+      if (decision.textMutated) throw new Error(decision.reason);
       console.error(`SpecCoven blocked ${id}: ${verification.output}`);
       return 2;
     }
@@ -115,12 +166,17 @@ function reportSavedPath(root: string, event: HookEvent): void {
   writeSaveReport(root, { file_path: path, diagnostics });
 }
 
+let parsedEvent: HookEvent | undefined;
 try {
-  const event = JSON.parse(readFileSync(0, 'utf8')) as HookEvent;
+  parsedEvent = JSON.parse(readFileSync(0, 'utf8')) as HookEvent;
   const root = repositoryRoot(process.cwd());
-  if (event.hook_event_name === 'PreToolUse') process.exitCode = gateCompletion(root, event);
-  if (event.hook_event_name === 'PostFileSave') reportSavedPath(root, event);
+  if (parsedEvent.hook_event_name === 'PreToolUse') process.exitCode = gateCompletion(root, parsedEvent);
+  if (parsedEvent.hook_event_name === 'PostFileSave') reportSavedPath(root, parsedEvent);
 } catch (error) {
-  console.error(`SpecCoven hook error: ${error instanceof Error ? error.message : String(error)}`);
-  process.exitCode = 2;
+  if (parsedEvent?.hook_event_name === 'PostFileSave') {
+    process.exitCode = 0;
+  } else {
+    console.error(`SpecCoven hook error: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 2;
+  }
 }

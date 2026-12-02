@@ -14,7 +14,7 @@ import {
 } from '../core/evidence.js';
 import type { ScopeAmendment, TaskPolicy } from '../core/evidence.js';
 import { assertNoActiveRun } from './receipts.js';
-import { readJson, readOptionalFile, readTaskBinding, requirePlainPath, resolveCommit } from './repository.js';
+import { readJson, readOptionalFile, readTaskBinding, readTaskBindings, requirePlainPath, resolveCommit } from './repository.js';
 
 function writePolicyFile(root: string, relPath: string, doc: { schema_version: 1; tasks: TaskPolicy[] }): void {
   parsePolicyDocument(doc, relPath);
@@ -51,7 +51,7 @@ function parseTaskEntries(markdown: string): { task_id: string; task_type: 'code
     let taskType: 'code' | 'verification' = 'code';
     for (let j = i + 1; j < lines.length; j += 1) {
       if (!lines[j].trim()) continue;
-      if (!/^  +/.test(lines[j])) break;
+      if (!/^[ \t]+/.test(lines[j])) break;
       if (lines[j].includes('`task_type: verification`')) {
         taskType = 'verification';
         break;
@@ -91,6 +91,17 @@ export function initSpecPolicy(
   }
 
   const parsedTasks = parseTaskEntries(tasksObserved.bytes.toString('utf8'));
+  const existingElsewhere = new Map(
+    readTaskBindings(root)
+      .filter((entry) => entry.tasks_file !== tasksRel)
+      .map((entry) => [entry.task_id, entry.tasks_file]),
+  );
+  for (const { task_id } of parsedTasks) {
+    const conflict = existingElsewhere.get(task_id);
+    if (conflict) {
+      throw new EvidenceInputError(`Task ${task_id} is already declared in ${conflict}`);
+    }
+  }
   const baseCommit = resolveCommit(root, options.baseRef);
   const tasks: TaskPolicy[] = parsedTasks.map(({ task_id, task_type }) => ({
     task_id,

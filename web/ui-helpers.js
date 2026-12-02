@@ -55,14 +55,59 @@ export function svgEl(tag, attrs, text) {
 
 export function detailRow(label, value, monospace = false) {
   const pair = el('div', undefined, 'detail-item');
+  const dt = label instanceof Node ? label : el('dt', label);
   const content = el('dd');
   if (value instanceof Node) {
     content.append(value);
   } else {
     content.append(monospace ? el('code', value) : document.createTextNode(String(value)));
   }
-  pair.append(el('dt', label), content);
+  pair.append(dt, content);
   return pair;
+}
+
+export function renderVerdictIcon(container, tone) {
+  if (!container) return;
+  const svg = svgEl('svg', { viewBox: '0 0 24 24', class: 'verdict-svg', 'aria-hidden': 'true' });
+  if (tone === 'good' || tone === 'info') {
+    svg.append(
+      svgEl('path', { d: 'M12 2.5L4 6v6c0 5 3.4 8.9 8 10 4.6-1.1 8-5 8-10V6l-8-3.5z', class: 'vs-outline' }),
+      svgEl('path', { d: 'M8.5 12.2l2.4 2.4 4.8-5', class: 'vs-glyph' }),
+    );
+  } else if (tone === 'bad') {
+    svg.append(
+      svgEl('polygon', { points: '12,2.5 21.5,19.5 2.5,19.5', class: 'vs-outline' }),
+      svgEl('path', { d: 'M9.5 10.5l5 5M14.5 10.5l-5 5', class: 'vs-glyph' }),
+    );
+  } else if (tone === 'warn') {
+    svg.append(
+      svgEl('polygon', { points: '12,2.5 21.5,19.5 2.5,19.5', class: 'vs-outline' }),
+      svgEl('path', { d: 'M12 9v5M12 16.8v.4', class: 'vs-glyph' }),
+    );
+  } else {
+    svg.append(svgEl('circle', { cx: '12', cy: '12', r: '8', class: 'vs-outline' }));
+  }
+  container.replaceChildren(svg);
+}
+
+export function pulseVerdictBanner(banner, nextKey) {
+  if (!banner) return;
+  if (banner.dataset.lastPulse === nextKey) return;
+  banner.dataset.lastPulse = nextKey;
+  banner.classList.remove('verdict-flash');
+  void banner.offsetWidth;
+  banner.classList.add('verdict-flash');
+}
+
+const LIMB_NODES = [1, 2, 3, 4].map((num) => document.querySelector(`.limb-badge[data-limb="${num}"]`));
+
+export function setLimbStates(states) {
+  for (let i = 0; i < LIMB_NODES.length; i += 1) {
+    const node = LIMB_NODES[i];
+    if (!node) continue;
+    const state = states[i + 1] ?? 'idle';
+    node.dataset.limbState = state;
+  }
 }
 
 export async function sha256Hex(input) {
@@ -72,6 +117,59 @@ export async function sha256Hex(input) {
   const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function transformBytes(stream, bytes) {
+  const buffer = await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer();
+  return new Uint8Array(buffer);
+}
+
+function bytesToBase64Url(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToBytes(str) {
+  const normalized = str.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+  const bin = atob(normalized + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export async function encodeProofHash(bundle, manifest) {
+  const jsonBytes = new TextEncoder().encode(JSON.stringify({ v: 1, b: bundle, m: manifest }));
+  if (typeof CompressionStream === 'function') {
+    const compressed = await transformBytes(new CompressionStream('deflate-raw'), jsonBytes);
+    return `#proof=z.${bytesToBase64Url(compressed)}`;
+  }
+  return `#proof=j.${bytesToBase64Url(jsonBytes)}`;
+}
+
+export async function decodeProofHash(hashValue) {
+  if (!hashValue.startsWith('#proof=')) return null;
+  const raw = hashValue.slice('#proof='.length);
+  let jsonText;
+  if (raw.startsWith('z.')) {
+    if (typeof DecompressionStream !== 'function') {
+      throw new Error('This browser lacks DecompressionStream to unpack compressed #proof links.');
+    }
+    const bytes = await transformBytes(new DecompressionStream('deflate-raw'), base64UrlToBytes(raw.slice(2)));
+    jsonText = new TextDecoder().decode(bytes);
+  } else if (raw.startsWith('j.')) {
+    jsonText = new TextDecoder().decode(base64UrlToBytes(raw.slice(2)));
+  } else {
+    throw new Error('Unrecognized #proof permalink format.');
+  }
+  const parsed = JSON.parse(jsonText);
+  if (!parsed || parsed.v !== 1 || !parsed.b || !parsed.m) {
+    throw new Error('Malformed #proof permalink payload.');
+  }
+  return { bundle: parsed.b, manifest: parsed.m };
 }
 
 export function hashDnaStrip(sha256) {
@@ -100,7 +198,7 @@ export function formatHashCode(sha) {
   return code;
 }
 
-export function describeFileValue(file, peerFile, showDriftBadge = false) {
+export function describeFileValue(file) {
   const wrapper = el('div', undefined, 'hash-visual');
   if (!file) {
     wrapper.append(hashDnaStrip(null), el('code', 'Outside this observation', 'hash-code muted-code'));
@@ -111,16 +209,22 @@ export function describeFileValue(file, peerFile, showDriftBadge = false) {
     return wrapper;
   }
   const activeDigest = file.comparison_sha256 ?? file.sha256;
-  const peerDigest = peerFile?.comparison_sha256 ?? peerFile?.sha256 ?? null;
-  wrapper.append(
-    hashDnaStrip(activeDigest),
-    formatHashCode(activeDigest),
-    el('span', `mode ${file.mode}`, 'mode-badge'),
-  );
-  if (showDriftBadge && peerDigest && peerDigest !== activeDigest) {
-    wrapper.append(el('span', 'DRIFTED', 'drift-badge'));
-  }
+  wrapper.append(hashDnaStrip(activeDigest), formatHashCode(activeDigest));
   return wrapper;
+}
+
+function hashLabelNode(labelText, file, peerFile, showDriftBadge = false) {
+  const dt = el('dt', undefined, 'detail-dt-split');
+  dt.append(el('span', labelText));
+  const badges = el('span', undefined, 'dt-badges');
+  if (file?.mode) badges.append(el('span', `mode ${file.mode}`, 'mode-badge'));
+  const activeDigest = file?.comparison_sha256 ?? file?.sha256 ?? null;
+  const peerDigest = peerFile?.comparison_sha256 ?? peerFile?.sha256 ?? null;
+  if (showDriftBadge && activeDigest && peerDigest && activeDigest !== peerDigest) {
+    badges.append(el('span', 'DRIFTED', 'drift-badge'));
+  }
+  if (badges.childNodes.length > 0) dt.append(badges);
+  return dt;
 }
 
 function renderSourceDiffBlock(diffLines) {
@@ -232,7 +336,7 @@ export function renderCheckCards(container, result, bundle) {
   container.replaceChildren(...cards);
 }
 
-export function renderFileFindings(container, section, result, manifest, sourceDiffs) {
+export function renderFileFindings(container, section, result, manifest, sourceDiffs, emptyCalloutText) {
   const cards = [];
   const reported = new Set();
 
@@ -256,10 +360,10 @@ export function renderFileFindings(container, section, result, manifest, sourceD
 
       const comparison = el('dl', undefined, 'hash-pair');
       comparison.append(
-        detailRow('Recorded SHA-256', describeFileValue(change.recorded, change.current, false)),
+        detailRow(hashLabelNode('Recorded SHA-256', change.recorded, change.current, false), describeFileValue(change.recorded)),
         detailRow(
-          check.status === 'UNSTABLE' ? 'Post-check SHA-256' : 'Current SHA-256',
-          describeFileValue(change.current, change.recorded, true),
+          hashLabelNode(check.status === 'UNSTABLE' ? 'Post-check SHA-256' : 'Current SHA-256', change.current, change.recorded, true),
+          describeFileValue(change.current),
         ),
       );
       card.append(comparison);
@@ -284,10 +388,19 @@ export function renderFileFindings(container, section, result, manifest, sourceD
     const diffBlock = renderSourceDiffBlock(sourceDiffs?.get(path));
     if (diffBlock) card.append(diffBlock);
 
+    const fileEntry = files.get(path);
     const comparison = el('dl', undefined, 'hash-pair');
-    comparison.append(detailRow('Current SHA-256', describeFileValue(files.get(path), null, false)));
+    comparison.append(detailRow(hashLabelNode('Current SHA-256', fileEntry, null, false), describeFileValue(fileEntry)));
     card.append(comparison);
     cards.push(card);
+  }
+
+  if (cards.length === 0 && emptyCalloutText) {
+    const callout = el('div', undefined, 'file-callout');
+    callout.append(el('p', emptyCalloutText, 'hint'));
+    container.replaceChildren(callout);
+    if (section) section.hidden = false;
+    return;
   }
 
   container.replaceChildren(...cards);
@@ -434,8 +547,8 @@ export function renderProvenanceGraph(container, { binding, bundle, manifest, re
   const span = Math.max(0, nodes.length - 1) * stepX;
   const width = Math.max(720, span + 180);
   const startX = (width - span) / 2;
-  const height = 136;
-  const cy = 54;
+  const height = 118;
+  const cy = 48;
 
   const svg = svgEl('svg', {
     class: 'provenance-svg',
@@ -458,12 +571,12 @@ export function renderProvenanceGraph(container, { binding, bundle, manifest, re
     const cx = startX + index * stepX;
     const group = svgEl('g', { class: `pg-node pg-tone-${node.tone}` });
     group.append(
-      svgEl('circle', { cx, cy, r: 20, class: 'pg-halo' }),
-      svgEl('circle', { cx, cy, r: 14, class: 'pg-ring' }),
-      svgEl('circle', { cx, cy, r: 5, class: 'pg-core' }),
-      svgEl('text', { x: cx, y: 20, 'text-anchor': 'middle', class: 'pg-title' }, node.title.slice(0, 22)),
-      svgEl('text', { x: cx, y: 94, 'text-anchor': 'middle', class: 'pg-sub' }, node.subtitle.slice(0, 22)),
-      svgEl('text', { x: cx, y: 112, 'text-anchor': 'middle', class: 'pg-meta' }, node.meta.slice(0, 22)),
+      svgEl('circle', { cx, cy, r: 19, class: 'pg-halo' }),
+      svgEl('circle', { cx, cy, r: 13.5, class: 'pg-ring' }),
+      svgEl('circle', { cx, cy, r: 4.8, class: 'pg-core' }),
+      svgEl('text', { x: cx, y: 18, 'text-anchor': 'middle', class: 'pg-title' }, node.title.slice(0, 22)),
+      svgEl('text', { x: cx, y: 84, 'text-anchor': 'middle', class: 'pg-sub' }, node.subtitle.slice(0, 22)),
+      svgEl('text', { x: cx, y: 100, 'text-anchor': 'middle', class: 'pg-meta' }, node.meta.slice(0, 22)),
     );
     svg.append(group);
   });
@@ -502,4 +615,16 @@ export function renderJsonInspector(container, bundle, manifest) {
   if (bundle) wrap.append(createBlock('evidence-bundle.json', bundle));
   if (manifest) wrap.append(createBlock('current-state-manifest.json', manifest));
   container.replaceChildren(wrap);
+}
+
+export function downloadTextFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

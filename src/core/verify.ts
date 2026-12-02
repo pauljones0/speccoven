@@ -3,6 +3,7 @@ import {
   compareText,
   effectiveScope,
   isInScope,
+  maskCheckboxes,
   parseEvidenceBundle,
   parseManifest,
 } from './evidence.js';
@@ -108,4 +109,152 @@ export function verifyEvidence(evidence: unknown, manifest: unknown): Verificati
 
 export function isPassingVerdict(verdict: Verdict): boolean {
   return verdict === 'VALID' || verdict === 'VERIFICATION_ONLY_PASS';
+}
+
+export interface CompletionGateDecision {
+  allowed: boolean;
+  reason: string;
+  checkboxChanged: boolean;
+  textMutated: boolean;
+}
+
+function collectCheckboxStates(markdown: string): { masked: string; checked: Set<string>; present: Set<string> } {
+  const seen = new Set<string>();
+  const checked = new Set<string>();
+  const masked = maskCheckboxes(markdown, (id, isChecked) => {
+    if (seen.has(id)) throw new Error(`Duplicate numbered checkbox for ${id}`);
+    seen.add(id);
+    if (isChecked) checked.add(id);
+  });
+  return { masked, checked, present: seen };
+}
+
+export function describeFailedVerification(verification: VerificationResult): string {
+  if (verification.verdict === 'UNSCOPED_EDIT') {
+    const sample = verification.unscoped_paths.slice(0, 2).join(', ');
+    const more = verification.unscoped_paths.length > 2 ? ` (+${verification.unscoped_paths.length - 2} more)` : '';
+    return sample ? `UNSCOPED_EDIT (${sample}${more})` : 'UNSCOPED_EDIT';
+  }
+  if (verification.verdict === 'STALE_EVIDENCE') {
+    const stale = verification.checks.find((c) => c.status === 'STALE');
+    if (stale && stale.status === 'STALE') {
+      const files = stale.file_drift.map((d) => d.path);
+      if (files.length) return `STALE_EVIDENCE (${files.join(', ')})`;
+      if (stale.commit_drift) {
+        return `STALE_EVIDENCE (HEAD ${stale.commit_drift.recorded.slice(0, 7)} -> ${stale.commit_drift.current.slice(0, 7)})`;
+      }
+    }
+    return 'STALE_EVIDENCE';
+  }
+  if (verification.verdict === 'MISSING_EVIDENCE') {
+    const failed = verification.checks.find((c) => c.status !== 'PASS');
+    if (failed?.status === 'FAILED') {
+      return `MISSING_EVIDENCE (check ${failed.check_id} exited ${failed.exit_code ?? failed.signal ?? 'err'})`;
+    }
+    if (failed?.status === 'UNSTABLE') return `MISSING_EVIDENCE (unstable ${failed.check_id})`;
+    return 'MISSING_EVIDENCE (no passing check run)';
+  }
+  return verification.verdict;
+}
+
+/**
+ * Evaluate whether a proposed tasks.md edit may transition taskId to checked ([x]),
+ * rejecting substantive text edits and non-passing verification verdicts fail-closed.
+ */
+export function evaluateCompletionGate(
+  markdownBefore: string,
+  markdownAfter: string,
+  taskId: string,
+  verification: VerificationResult,
+): CompletionGateDecision {
+  const before = collectCheckboxStates(markdownBefore);
+  const after = collectCheckboxStates(markdownAfter);
+  if (!after.present.has(taskId)) {
+    return {
+      allowed: false,
+      reason: `Task checkbox for ${taskId} is missing in proposed edit`,
+      checkboxChanged: false,
+      textMutated: before.masked !== after.masked,
+    };
+  }
+  const checkboxChanged = !before.checked.has(taskId) && after.checked.has(taskId);
+  const textMutated = before.masked !== after.masked;
+  if (!checkboxChanged) {
+    return {
+      allowed: true,
+      reason: before.checked.has(taskId) ? `${taskId} is already checked` : 'No completion transition',
+      checkboxChanged: false,
+      textMutated,
+    };
+  }
+  if (textMutated) {
+    return {
+      allowed: false,
+      reason: 'Save task text changes and rerun checks before marking a task complete',
+      checkboxChanged: true,
+      textMutated: true,
+    };
+  }
+  if (!isPassingVerdict(verification.verdict)) {
+    return {
+      allowed: false,
+      reason: describeFailedVerification(verification),
+      checkboxChanged: true,
+      textMutated: false,
+    };
+  }
+  return {
+    allowed: true,
+    reason: `Allowed: ${verification.verdict}`,
+    checkboxChanged: true,
+    textMutated: false,
+  };
+}
+
+export type HandoffDecision =
+  | {
+    allowed: true;
+    payload: {
+      verdict: 'VALID';
+      handoff: {
+        from_task_id: string;
+        to_task_id: string;
+        source_commit_sha: string;
+        evidence_bundle: string;
+        target_tasks_file: string;
+      };
+    };
+  }
+  | {
+    allowed: false;
+    payload: VerificationResult;
+  };
+
+/**
+ * Permit downstream task handoff strictly when source verification is VALID (not VERIFICATION_ONLY_PASS).
+ */
+export function evaluateHandoffGate(
+  fromTaskId: string,
+  toTaskId: string,
+  targetTasksFile: string,
+  sourceCommitSha: string,
+  evidenceBundlePath: string,
+  verification: VerificationResult,
+): HandoffDecision {
+  if (verification.verdict !== 'VALID') {
+    return { allowed: false, payload: verification };
+  }
+  return {
+    allowed: true,
+    payload: {
+      verdict: 'VALID',
+      handoff: {
+        from_task_id: fromTaskId,
+        to_task_id: toTaskId,
+        source_commit_sha: sourceCommitSha,
+        evidence_bundle: evidenceBundlePath,
+        target_tasks_file: targetTasksFile,
+      },
+    },
+  };
 }

@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { assertCompatibleTask, EvidenceInputError, parseEvidenceBundle, taskIdPattern } from './core/evidence.js';
 import type { CheckRun, Observation, RequiredCheck, TaskBinding } from './core/evidence.js';
 import { compareObservations, hasDrift, isPassingVerdict } from './core/verify.js';
-import { buildHandoff, replayFiles, snapshotTask, verifyTask } from './local/actions.js';
+import { buildHandoff, exportSealForTask, replayFiles, replaySealFile, snapshotTask, verifyTask } from './local/actions.js';
 import { amendTaskScope, initSpecPolicy } from './local/policy.js';
 import { readReceipt, receiptPath, withRunLock, writeReceipt } from './local/receipts.js';
 import { readTaskBinding, repositoryRoot, takeObservation } from './local/repository.js';
@@ -14,8 +14,9 @@ const usage = `Usage
   speccoven run --task T-01 --cmd "npm test"
   speccoven verify --task T-01
   speccoven snapshot --task T-01
+  speccoven seal --task T-01 [--out <file.svg>]
   speccoven handoff --from T-01 --to T-02
-  speccoven replay --bundle <file> --manifest <file>`;
+  speccoven replay (--bundle <file> --manifest <file> | --seal <file.svg>)`;
 
 function printJson(value: object): void {
   console.log(JSON.stringify(value));
@@ -75,13 +76,13 @@ function recordCheck(root: string, binding: TaskBinding, check: RequiredCheck): 
 
 function main(argv: string[]): number {
   const [action, ...args] = argv;
-  if (action === '--help' || action === '-h' || (args.length === 1 && args[0] === '--help')) {
+  if (!action || action === '--help' || action === '-h' || args.includes('--help') || args.includes('-h')) {
     console.log(usage);
     return 0;
   }
-  const actions = ['init', 'amend', 'run', 'verify', 'snapshot', 'handoff', 'replay'] as const;
+  const actions = ['init', 'amend', 'run', 'verify', 'snapshot', 'seal', 'handoff', 'replay'] as const;
   if (!actions.includes(action as (typeof actions)[number])) {
-    throw new EvidenceInputError('Use speccoven init, amend, run, verify, snapshot, handoff, or replay. See --help.');
+    throw new EvidenceInputError('Use speccoven init, amend, run, verify, snapshot, seal, handoff, or replay. See --help.');
   }
   const { values, tokens } = parseArgs({
     args,
@@ -92,6 +93,8 @@ function main(argv: string[]): number {
       to: { type: 'string' },
       bundle: { type: 'string' },
       manifest: { type: 'string' },
+      seal: { type: 'string' },
+      out: { type: 'string' },
       spec: { type: 'string' },
       scope: { type: 'string' },
       base: { type: 'string' },
@@ -111,17 +114,26 @@ function main(argv: string[]): number {
     run: ['task', 'cmd'],
     verify: ['task'],
     snapshot: ['task'],
+    seal: ['task', 'out'],
     handoff: ['from', 'to'],
-    replay: ['bundle', 'manifest'],
+    replay: ['bundle', 'manifest', 'seal'],
   };
   const allowed = allowedByAction[action as (typeof actions)[number]];
   const unexpected = names.find((name) => !allowed.includes(name));
   if (unexpected) throw new EvidenceInputError(`${action} does not accept --${unexpected}`);
 
   if (action === 'replay') {
-    const { bundle, manifest } = values;
+    const { bundle, manifest, seal } = values;
+    if (seal) {
+      if (bundle || manifest) {
+        throw new EvidenceInputError('replay accepts either --seal <file.svg> OR --bundle <file> --manifest <file>');
+      }
+      const { result, passing } = replaySealFile(process.cwd(), seal);
+      printJson(result);
+      return passing ? 0 : 1;
+    }
     if (!bundle || !manifest) {
-      throw new EvidenceInputError('replay requires --bundle <file> and --manifest <file>');
+      throw new EvidenceInputError('replay requires --bundle <file> --manifest <file> OR --seal <file.svg>');
     }
     const { result, passing } = replayFiles(process.cwd(), bundle, manifest);
     printJson(result);
@@ -181,6 +193,11 @@ function main(argv: string[]): number {
   if (action === 'snapshot') {
     const exported = snapshotTask(root, taskId);
     printJson({ task_id: exported.task_id, current_state_manifest: exported.current_state_manifest });
+    return 0;
+  }
+  if (action === 'seal') {
+    const sealed = exportSealForTask(root, taskId, process.cwd(), values.out);
+    printJson(sealed);
     return 0;
   }
   const { result } = verifyTask(root, taskId);

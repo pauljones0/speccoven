@@ -20,7 +20,8 @@
 
 ## Bonuses
 
-- [ ] Best Demo. Review the recording for clarity, timing, and the end-to-end stale-evidence story.
-- [ ] Bonus Blog. Publish on a third-party platform during the submission period, explicitly mention Kiroween 2026, and include the public link in the entry.
-- [ ] Social Blitz. Start the public post with `#KiroweenHackathon26`, describe a favorite Kiro feature and how it changed the build, and include the post URL in the entry.
-- [ ] Best Kiro Crew App. Apply the [Crew gate](PLAN.md#crew-bonus-gate). If eligible, include the separate public GitHub repository under the same account and describe the app's functionality.
+- [ ] Best Demo. Review the recording for clarity, timing, and the end-to-end stale-evidence story. ([YouTube packaging](docs/YOUTUBE_PACKAGING.md) · [2:20 walkthrough](DEMO_WALKTHROUGH.md))
+- [ ] Bonus Blog. Publish on a third-party platform during the submission period, explicitly mention Kiroween 2026, and include the public link in the entry. ([Draft ready](docs/BONUS_BLOG_DRAFT.md))
+- [ ] Social Blitz. Start the public post with `#KiroweenHackathon26`, describe a favorite Kiro feature and how it changed the build, and include the post URL in the entry. ([Draft ready](docs/SOCIAL_BLITZ_DRAFT.md))
+- [x] Judge Q&A prep ready (`docs/JUDGE_QA_PREP.md`).
+- [x] Best Kiro Crew App — Explicit **No-Go** per [Crew gate](PLAN.md#crew-bonus-gate) to focus time on Frankenstein ($5k) + Best Demo ($1k) + Bonus Blog.

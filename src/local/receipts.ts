@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { EvidenceInputError, outputDirectory } from '../core/evidence.js';
 import type { CurrentManifest, EvidenceBundle } from '../core/evidence.js';
-import { readJson, readOptionalFile } from './repository.js';
+import { readJson, readOptionalFile, requirePlainPath } from './repository.js';
 
 export function receiptPath(taskId: string): string {
   return `${outputDirectory}/${taskId}/evidence-bundle.json`;
@@ -80,6 +80,42 @@ export function writeManifest(root: string, manifest: CurrentManifest): void {
   writeJson(outputPath(root, manifest.task_id, true), 'current-state-manifest.json', manifest);
 }
 
+export function sealPath(taskId: string): string {
+  return `${outputDirectory}/${taskId}/forensic-seal.svg`;
+}
+
 export function writeSaveReport(root: string, report: object): void {
   writeJson(outputPath(root, undefined, true), 'last-save-report.json', report);
+}
+
+export function writeSealSvg(root: string, taskId: string, svg: string, explicitOutPath?: string): string {
+  let directory: string;
+  let filename: string;
+  let displayPath: string;
+  if (explicitOutPath) {
+    const parent = dirname(explicitOutPath);
+    if (!lstatSync(parent, { throwIfNoEntry: false })) {
+      throw new EvidenceInputError(`Seal output directory ${JSON.stringify(parent)} does not exist`);
+    }
+    requirePlainPath(parent);
+    const existing = lstatSync(explicitOutPath, { throwIfNoEntry: false });
+    if (existing?.isSymbolicLink() || (existing && !existing.isFile())) {
+      throw new EvidenceInputError(`Unsupported output path ${JSON.stringify(explicitOutPath)}`);
+    }
+    directory = parent;
+    filename = explicitOutPath.slice(parent.length).replace(/^[/\\]+/, '');
+    displayPath = explicitOutPath;
+  } else {
+    directory = outputPath(root, taskId, true);
+    filename = 'forensic-seal.svg';
+    displayPath = sealPath(taskId);
+  }
+  const temporary = join(directory, `.write-${randomUUID()}.svg`);
+  try {
+    writeFileSync(temporary, svg, { flag: 'wx', mode: 0o644 });
+    renameSync(temporary, join(directory, filename));
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+  return displayPath;
 }

@@ -1,16 +1,23 @@
 import { effectiveScope, isInScope, parseEvidenceBundle, parseManifest } from './core/evidence.js';
+import { extractProofFromSvg, renderForensicSealSvg } from './core/seal.js';
 import { verifyEvidence } from './core/verify.js';
 import { initSpecimenLab } from './lab.js';
 import { initFuzzer } from './pbt.js';
 import {
   VERDICT_META,
+  decodeProofHash,
   detailRow,
+  downloadTextFile,
   el,
+  encodeProofHash,
+  pulseVerdictBanner,
   renderCheckCards,
   renderFileFindings,
   renderJsonInspector,
   renderProvenanceGraph,
   renderScopePanel,
+  renderVerdictIcon,
+  setLimbStates,
   sha256Hex,
 } from './ui-helpers.js';
 
@@ -26,6 +33,7 @@ const fixtureNames = new Set(fixtureInputs.map((input) => input.value));
 const receiptInput = byId('receipt-file');
 const manifestInput = byId('manifest-file');
 const dropzone = byId('dropzone');
+const dropzonePicker = byId('dropzone-picker');
 const dropStatus = byId('drop-status');
 const pasteBundle = byId('paste-bundle');
 const pasteManifest = byId('paste-manifest');
@@ -37,6 +45,7 @@ const simulator = byId('simulate');
 const simulateTarget = byId('simulate-target');
 const simulationNote = byId('simulation-note');
 const resultHead = byId('result-head');
+const verifierVerdictIcon = byId('verifier-verdict-icon');
 const resultTitle = byId('result-title');
 const resultDescription = byId('result-description');
 const resultDetails = byId('result-details');
@@ -48,6 +57,8 @@ const checkResults = byId('check-results');
 const fileSection = byId('file-section');
 const fileResults = byId('file-results');
 const jsonInspector = byId('verifier-json-inspector');
+const verifierDownloadSeal = byId('verifier-download-seal');
+const verifierCopyProof = byId('verifier-copy-proof');
 
 let activeTab = 'lab';
 let mode = 'fixture';
@@ -58,6 +69,7 @@ let uploadedRawBundle = null;
 let uploadedRawManifest = null;
 let uploadedLabels = { bundle: null, manifest: null };
 let activePair = null;
+let currentRendered = null;
 let inputRevision = 0;
 let evaluationRevision = 0;
 let verifierVerdict = null;
@@ -67,7 +79,19 @@ function syncBodyAura(verdict) {
   else delete document.body.dataset.verdict;
 }
 
+function syncVerifierLimbs(verdict) {
+  if (activeTab !== 'verifier') return;
+  if (!verdict) {
+    setLimbStates({ 1: 'idle', 2: 'idle', 3: 'idle', 4: 'idle' });
+    return;
+  }
+  const tone = VERDICT_META[verdict]?.tone;
+  const faultState = tone === 'bad' ? 'fault' : tone === 'warn' ? 'pulse' : 'pass';
+  setLimbStates({ 1: faultState, 2: 'idle', 3: 'idle', 4: 'pass' });
+}
+
 const labApi = initSpecimenLab({
+  isTabActive: () => activeTab === 'lab',
   onInspectPair: (bundle, manifest, label) => {
     setActiveTab('verifier');
     setInputMode('upload', false);
@@ -83,12 +107,13 @@ const labApi = initSpecimenLab({
 });
 
 const fuzzerApi = initFuzzer({
+  isTabActive: () => activeTab === 'fuzzer',
   onVerdictChange: (tab, verdict) => {
     if (activeTab === tab) syncBodyAura(verdict);
   },
 });
 
-function setActiveTab(name) {
+function setActiveTab(name, updateHash = true) {
   if (!['lab', 'verifier', 'fuzzer'].includes(name)) return;
   activeTab = name;
   for (const button of tabButtons) {
@@ -99,16 +124,19 @@ function setActiveTab(name) {
   for (const panel of tabPanels) {
     panel.hidden = panel.id !== `panel-${name}`;
   }
-  if (window.location.hash !== `#${name}`) {
+  if (updateHash && window.location.hash !== `#${name}` && !window.location.hash.startsWith('#proof=')) {
     history.replaceState(null, '', `#${name}`);
   }
   if (name === 'fuzzer') {
     fuzzerApi.ensureInitialRun();
     syncBodyAura(fuzzerApi.getCurrentVerdict());
+    fuzzerApi.syncLimbs();
   } else if (name === 'verifier') {
     syncBodyAura(verifierVerdict);
+    syncVerifierLimbs(verifierVerdict);
   } else {
     syncBodyAura(labApi.getCurrentVerdict());
+    labApi.syncLimbs();
   }
 }
 
@@ -116,10 +144,14 @@ for (let i = 0; i < tabButtons.length; i += 1) {
   const button = tabButtons[i];
   button.addEventListener('click', () => setActiveTab(button.dataset.tab));
   button.addEventListener('keydown', (event) => {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    let nextIndex = null;
+    if (event.key === 'ArrowRight') nextIndex = (i + 1) % tabButtons.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (i - 1 + tabButtons.length) % tabButtons.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = tabButtons.length - 1;
+    if (nextIndex === null) return;
     event.preventDefault();
-    const delta = event.key === 'ArrowRight' ? 1 : -1;
-    const next = tabButtons[(i + delta + tabButtons.length) % tabButtons.length];
+    const next = tabButtons[nextIndex];
     next.focus();
     setActiveTab(next.dataset.tab);
   });
@@ -129,11 +161,16 @@ function setHeading(title, description, tone) {
   resultTitle.textContent = title;
   resultDescription.textContent = description;
   resultHead.dataset.tone = tone;
+  renderVerdictIcon(verifierVerdictIcon, tone);
 }
 
 function showIncomplete(title, description, tone = 'neutral') {
   verifierVerdict = tone === 'bad' ? 'UNSCOPED_EDIT' : null;
-  if (activeTab === 'verifier') syncBodyAura(verifierVerdict);
+  currentRendered = null;
+  if (activeTab === 'verifier') {
+    syncBodyAura(verifierVerdict);
+    syncVerifierLimbs(verifierVerdict);
+  }
   delete resultHead.dataset.verdict;
   setHeading(title, description, tone);
   resultDetails.hidden = true;
@@ -147,7 +184,7 @@ function showIncomplete(title, description, tone = 'neutral') {
   simulator.disabled = true;
   simulateTarget.disabled = true;
   simulateTarget.replaceChildren();
-  simulationNote.textContent = 'Load a valid file pair to simulate an edit.';
+  simulationNote.textContent = 'Load a valid file pair or Forensic Seal SVG to simulate an edit.';
 }
 
 function showInputError(error) {
@@ -186,18 +223,23 @@ async function simulateEdit(manifest, file) {
 function renderVerification(result, bundle, manifest, sourceLabel, milliseconds) {
   const meta = VERDICT_META[result.verdict];
   verifierVerdict = result.verdict;
-  if (activeTab === 'verifier') syncBodyAura(verifierVerdict);
+  currentRendered = { bundle, manifest, result };
+  if (activeTab === 'verifier') {
+    syncBodyAura(verifierVerdict);
+    syncVerifierLimbs(verifierVerdict);
+  }
 
   setHeading(result.verdict, meta.summary, meta.tone);
+  pulseVerdictBanner(resultHead, `${result.verdict}:${result.task_id}`);
   resultHead.dataset.verdict = result.verdict;
   duration.textContent = `${milliseconds.toFixed(2)} ms · local evaluation`;
   duration.hidden = false;
 
   taskDetails.replaceChildren(
     detailRow('Task', `${result.task_id} · ${result.task_type} · ${result.task_checked ? 'Checked off' : 'Open'}`),
+    detailRow('Input source', sourceLabel),
     detailRow('Current HEAD', manifest.commit_sha, true),
     detailRow('Task base', manifest.git_base_commit, true),
-    detailRow('Input source', sourceLabel),
   );
 
   renderProvenanceGraph(provenance, { binding: manifest, bundle, manifest, result });
@@ -229,7 +271,9 @@ async function evaluate() {
       if (result.verdict === 'STALE_EVIDENCE') {
         simulationNote.textContent = `Synthetic digest applied to ${targetFile.path} in memory.`;
       } else {
-        simulationNote.textContent = `Injected synthetic drift on ${targetFile.path} (check status: STALE), while primary verdict remains ${result.verdict} by precedence.`;
+        const affected = result.checks.find((c) => c.status !== 'PASS');
+        const checkState = affected ? affected.status : 'unchanged';
+        simulationNote.textContent = `Injected synthetic drift on ${targetFile.path} (check status: ${checkState}), while primary verdict remains ${result.verdict} by precedence.`;
       }
     } else {
       simulationNote.textContent = targetFile
@@ -251,12 +295,16 @@ async function fetchJson(url, label) {
   return response.json();
 }
 
-async function readFileAsJson(file, label) {
+async function readUploadedArtifact(file) {
   const text = await file.text();
+  if (file.name.toLowerCase().endsWith('.svg') || text.trimStart().startsWith('<svg') || text.trimStart().startsWith('<?xml')) {
+    const { bundle, manifest } = extractProofFromSvg(text);
+    return { kind: 'seal', bundle, manifest };
+  }
   try {
-    return JSON.parse(text);
+    return { kind: 'json', data: JSON.parse(text) };
   } catch {
-    throw new Error(`${label} contains malformed JSON.`);
+    throw new Error(`${file.name} contains malformed JSON.`);
   }
 }
 
@@ -266,7 +314,7 @@ function updateDropStatus() {
   if (uploadedLabels.manifest) parts.push(`Manifest: ${uploadedLabels.manifest}`);
   dropStatus.textContent = parts.length
     ? parts.join(' · ')
-    : 'Drop evidence-bundle.json and current-state-manifest.json here, or select files below.';
+    : 'Drop evidence-bundle.json + current-state-manifest.json or a self-verifying .svg seal.';
 }
 
 async function loadCustomPair(rawBundle, rawManifest, sourceLabel) {
@@ -290,41 +338,47 @@ async function loadCustomPair(rawBundle, rawManifest, sourceLabel) {
 async function loadDogfoodIndex() {
   if (dogfoodEntries.length > 0) return dogfoodEntries;
   dogfoodStatus.textContent = 'Loading archived SpecCoven receipts...';
-  const payload = await fetchJson('./dogfood/index.json', 'dogfood receipt index');
-  dogfoodEntries = Array.isArray(payload?.entries) ? payload.entries : [];
-  if (!dogfoodEntries.length) {
-    dogfoodStatus.textContent = 'No archived dogfood receipt pairs found.';
-    dogfoodList.replaceChildren();
+  try {
+    const payload = await fetchJson('./dogfood/index.json', 'dogfood receipt index');
+    dogfoodEntries = Array.isArray(payload?.entries) ? payload.entries : [];
+    if (!dogfoodEntries.length) {
+      dogfoodStatus.textContent = 'No archived dogfood receipt pairs found.';
+      dogfoodList.replaceChildren();
+      return dogfoodEntries;
+    }
+
+    selectedDogfoodId = dogfoodEntries[0].id;
+    const items = dogfoodEntries.map((entry, idx) => {
+      const label = el('label', undefined, 'dogfood-item');
+      const radio = el('input', undefined, undefined, {
+        type: 'radio',
+        name: 'dogfood',
+        value: entry.id,
+      });
+      if (idx === 0) radio.checked = true;
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        selectedDogfoodId = entry.id;
+        void loadInputs();
+      });
+      const tone = VERDICT_META[entry.expected_verdict]?.tone ?? 'neutral';
+      const textWrap = el('span', undefined, 'dogfood-text');
+      textWrap.append(
+        el('strong', `${entry.phase} · ${entry.task_id}`),
+        el('span', `${entry.title} (${entry.expected_verdict})`, 'dogfood-sub'),
+      );
+      label.append(el('span', undefined, `fixture-dot ${tone}`), textWrap, radio);
+      return label;
+    });
+
+    dogfoodList.replaceChildren(...items);
+    dogfoodStatus.textContent = `${dogfoodEntries.length} archived SpecCoven receipt pairs available.`;
     return dogfoodEntries;
+  } catch (error) {
+    dogfoodStatus.textContent = error instanceof Error ? error.message : 'Failed to load dogfood archive.';
+    dogfoodList.replaceChildren();
+    throw error;
   }
-
-  selectedDogfoodId = dogfoodEntries[0].id;
-  const items = dogfoodEntries.map((entry, idx) => {
-    const label = el('label', undefined, 'dogfood-item');
-    const radio = el('input', undefined, undefined, {
-      type: 'radio',
-      name: 'dogfood',
-      value: entry.id,
-    });
-    if (idx === 0) radio.checked = true;
-    radio.addEventListener('change', () => {
-      if (!radio.checked) return;
-      selectedDogfoodId = entry.id;
-      void loadInputs();
-    });
-    const tone = VERDICT_META[entry.expected_verdict]?.tone ?? 'neutral';
-    const textWrap = el('span', undefined, 'dogfood-text');
-    textWrap.append(
-      el('strong', `${entry.phase} · ${entry.task_id}`),
-      el('span', `${entry.title} (${entry.expected_verdict})`, 'dogfood-sub'),
-    );
-    label.append(el('span', undefined, `fixture-dot ${tone}`), textWrap, radio);
-    return label;
-  });
-
-  dogfoodList.replaceChildren(...items);
-  dogfoodStatus.textContent = `${dogfoodEntries.length} archived SpecCoven receipt pairs available.`;
-  return dogfoodEntries;
 }
 
 async function loadInputs() {
@@ -335,10 +389,11 @@ async function loadInputs() {
 
   if (mode === 'upload') {
     if (!uploadedRawBundle || !uploadedRawManifest) {
-      showIncomplete('Choose both JSON files', 'Select, drop, or paste both an evidence bundle and a current-state manifest.');
+      showIncomplete('Choose both JSON files or a Seal', 'Select, drop, or paste both JSON artifacts, or drop a self-verifying .svg Forensic Seal.');
       return;
     }
-    await loadCustomPair(uploadedRawBundle, uploadedRawManifest, 'Uploaded / pasted JSON');
+    const label = uploadedLabels.bundle?.includes('.svg') ? `Forensic Seal (${uploadedLabels.bundle})` : 'Uploaded / pasted JSON';
+    await loadCustomPair(uploadedRawBundle, uploadedRawManifest, label);
     return;
   }
 
@@ -390,6 +445,63 @@ function setInputMode(nextMode, triggerLoad = true) {
   if (triggerLoad) void loadInputs();
 }
 
+async function processFileList(files) {
+  let nextBundle = uploadedRawBundle;
+  let nextManifest = uploadedRawManifest;
+  let nextBundleLabel = uploadedLabels.bundle;
+  let nextManifestLabel = uploadedLabels.manifest;
+
+  for (const file of files) {
+    const artifact = await readUploadedArtifact(file);
+    if (artifact.kind === 'seal') {
+      nextBundle = artifact.bundle;
+      nextManifest = artifact.manifest;
+      nextBundleLabel = file.name;
+      nextManifestLabel = file.name;
+    } else if (artifact.data && typeof artifact.data === 'object' && Array.isArray(artifact.data.check_runs)) {
+      nextBundle = artifact.data;
+      nextBundleLabel = file.name;
+    } else if (artifact.data && typeof artifact.data === 'object' && typeof artifact.data.commit_sha === 'string') {
+      nextManifest = artifact.data;
+      nextManifestLabel = file.name;
+    } else {
+      throw new Error(`${file.name} is neither a SpecCoven bundle, current-state manifest, nor Forensic Seal.`);
+    }
+  }
+
+  uploadedRawBundle = nextBundle;
+  uploadedRawManifest = nextManifest;
+  uploadedLabels = { bundle: nextBundleLabel, manifest: nextManifestLabel };
+  updateDropStatus();
+  await loadInputs();
+}
+
+async function handleHashRoute(hashStr) {
+  if (hashStr.startsWith('#proof=')) {
+    setActiveTab('verifier', false);
+    setInputMode('upload', false);
+    try {
+      const proof = await decodeProofHash(hashStr);
+      if (proof) {
+        uploadedRawBundle = proof.bundle;
+        uploadedRawManifest = proof.manifest;
+        uploadedLabels = { bundle: 'URL #proof link', manifest: 'URL #proof link' };
+        updateDropStatus();
+        await loadCustomPair(proof.bundle, proof.manifest, 'Zero-backend #proof permalink');
+      }
+    } catch (error) {
+      showInputError(error);
+    }
+    return;
+  }
+  const tabName = hashStr.slice(1);
+  if (['lab', 'verifier', 'fuzzer'].includes(tabName)) {
+    setActiveTab(tabName, false);
+  } else {
+    setActiveTab('lab', true);
+  }
+}
+
 for (const button of inputModes) {
   button.addEventListener('click', () => {
     if (mode === button.dataset.mode) return;
@@ -409,37 +521,100 @@ for (const input of fixtureInputs) {
 
 receiptInput.addEventListener('change', async () => {
   const file = receiptInput.files[0];
+  const wasSealPair = Boolean(uploadedLabels.bundle?.toLowerCase().endsWith('.svg') && uploadedLabels.manifest === uploadedLabels.bundle);
   if (!file) {
     uploadedRawBundle = null;
     uploadedLabels.bundle = null;
+    if (wasSealPair) {
+      uploadedRawManifest = null;
+      uploadedLabels.manifest = null;
+    }
     updateDropStatus();
     void loadInputs();
     return;
   }
   try {
-    uploadedRawBundle = await readFileAsJson(file, 'Evidence bundle');
-    uploadedLabels.bundle = file.name;
+    const artifact = await readUploadedArtifact(file);
+    if (artifact.kind === 'seal') {
+      uploadedRawBundle = artifact.bundle;
+      uploadedRawManifest = artifact.manifest;
+      uploadedLabels = { bundle: file.name, manifest: file.name };
+    } else {
+      uploadedRawBundle = artifact.data;
+      uploadedLabels.bundle = file.name;
+      if (wasSealPair) {
+        uploadedRawManifest = null;
+        uploadedLabels.manifest = null;
+      }
+    }
     updateDropStatus();
     void loadInputs();
   } catch (error) {
+    uploadedRawBundle = null;
+    uploadedLabels.bundle = null;
+    if (wasSealPair) {
+      uploadedRawManifest = null;
+      uploadedLabels.manifest = null;
+    }
+    updateDropStatus();
     showInputError(error);
   }
 });
 
 manifestInput.addEventListener('change', async () => {
   const file = manifestInput.files[0];
+  const wasSealPair = Boolean(uploadedLabels.bundle?.toLowerCase().endsWith('.svg') && uploadedLabels.manifest === uploadedLabels.bundle);
   if (!file) {
     uploadedRawManifest = null;
     uploadedLabels.manifest = null;
+    if (wasSealPair) {
+      uploadedRawBundle = null;
+      uploadedLabels.bundle = null;
+    }
     updateDropStatus();
     void loadInputs();
     return;
   }
   try {
-    uploadedRawManifest = await readFileAsJson(file, 'Current-state manifest');
-    uploadedLabels.manifest = file.name;
+    const artifact = await readUploadedArtifact(file);
+    if (artifact.kind === 'seal') {
+      uploadedRawBundle = artifact.bundle;
+      uploadedRawManifest = artifact.manifest;
+      uploadedLabels = { bundle: file.name, manifest: file.name };
+    } else {
+      uploadedRawManifest = artifact.data;
+      uploadedLabels.manifest = file.name;
+      if (wasSealPair) {
+        uploadedRawBundle = null;
+        uploadedLabels.bundle = null;
+      }
+    }
     updateDropStatus();
     void loadInputs();
+  } catch (error) {
+    uploadedRawManifest = null;
+    uploadedLabels.manifest = null;
+    if (wasSealPair) {
+      uploadedRawBundle = null;
+      uploadedLabels.bundle = null;
+    }
+    updateDropStatus();
+    showInputError(error);
+  }
+});
+
+dropzone.addEventListener('click', () => dropzonePicker?.click());
+dropzone.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    dropzonePicker?.click();
+  }
+});
+dropzonePicker?.addEventListener('change', async () => {
+  const files = [...(dropzonePicker.files ?? [])];
+  if (!files.length) return;
+  try {
+    await processFileList(files);
   } catch (error) {
     showInputError(error);
   }
@@ -460,20 +635,7 @@ dropzone.addEventListener('drop', async (event) => {
   const files = [...(event.dataTransfer?.files ?? [])];
   if (!files.length) return;
   try {
-    for (const file of files) {
-      const parsed = await readFileAsJson(file, file.name);
-      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.check_runs)) {
-        uploadedRawBundle = parsed;
-        uploadedLabels.bundle = file.name;
-      } else if (parsed && typeof parsed === 'object' && typeof parsed.commit_sha === 'string') {
-        uploadedRawManifest = parsed;
-        uploadedLabels.manifest = file.name;
-      } else {
-        throw new Error(`${file.name} is neither a SpecCoven bundle nor a current-state manifest.`);
-      }
-    }
-    updateDropStatus();
-    void loadInputs();
+    await processFileList(files);
   } catch (error) {
     showInputError(error);
   }
@@ -484,16 +646,20 @@ pasteVerifyBtn.addEventListener('click', () => {
     if (!pasteBundle.value.trim() || !pasteManifest.value.trim()) {
       throw new Error('Paste both an evidence bundle JSON and a current-state manifest JSON.');
     }
+    let parsedBundle;
+    let parsedManifest;
     try {
-      uploadedRawBundle = JSON.parse(pasteBundle.value);
+      parsedBundle = JSON.parse(pasteBundle.value);
     } catch {
       throw new Error('Pasted evidence bundle contains malformed JSON.');
     }
     try {
-      uploadedRawManifest = JSON.parse(pasteManifest.value);
+      parsedManifest = JSON.parse(pasteManifest.value);
     } catch {
       throw new Error('Pasted current-state manifest contains malformed JSON.');
     }
+    uploadedRawBundle = parsedBundle;
+    uploadedRawManifest = parsedManifest;
     uploadedLabels = { bundle: 'pasted-bundle.json', manifest: 'pasted-manifest.json' };
     updateDropStatus();
     void loadInputs();
@@ -502,14 +668,46 @@ pasteVerifyBtn.addEventListener('click', () => {
   }
 });
 
+verifierDownloadSeal?.addEventListener('click', () => {
+  if (!currentRendered) return;
+  const svg = renderForensicSealSvg(currentRendered.bundle, currentRendered.manifest, currentRendered.result);
+  downloadTextFile(
+    `speccoven-seal-${currentRendered.result.task_id}-${currentRendered.result.verdict.toLowerCase()}.svg`,
+    svg,
+    'image/svg+xml',
+  );
+});
+
+verifierCopyProof?.addEventListener('click', async () => {
+  if (!currentRendered) return;
+  try {
+    const hash = await encodeProofHash(currentRendered.bundle, currentRendered.manifest);
+    const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      verifierCopyProof.textContent = 'Copied #proof Link';
+      setTimeout(() => { verifierCopyProof.textContent = 'Copy #proof Link'; }, 1600);
+    } else {
+      window.location.hash = hash;
+    }
+  } catch {
+    verifierCopyProof.textContent = 'Copy unavailable';
+    setTimeout(() => { verifierCopyProof.textContent = 'Copy #proof Link'; }, 1600);
+  }
+});
+
 simulator.addEventListener('change', evaluate);
 simulateTarget.addEventListener('change', evaluate);
+window.addEventListener('hashchange', () => {
+  void handleHashRoute(window.location.hash);
+});
 
-const initialHash = window.location.hash.slice(1);
-if (['lab', 'verifier', 'fuzzer'].includes(initialHash)) {
-  setActiveTab(initialHash);
-} else {
-  setActiveTab('lab');
+async function boot() {
+  const hash = window.location.hash;
+  await handleHashRoute(hash);
+  if (!hash.startsWith('#proof=')) {
+    await loadInputs();
+  }
 }
 
-void loadInputs();
+void boot();

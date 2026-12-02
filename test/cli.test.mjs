@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -449,10 +449,11 @@ test('amend appends ordered scope approvals and clears UNSCOPED_EDIT', (t) => {
   assert.equal(repo.cli(['amend', '--task', 'T-01', '--path', '../escape', '--by', 'Maintainer', '--reason', 'Bad'], 2).json.verdict, 'INVALID_INPUT');
 });
 
-test('MCP stdio server handles initialize, tools/list, all 6 tools, and protocol errors', (t) => {
+test('MCP stdio server handles initialize, tools, resources, amend, seal replay, and protocol errors', (t) => {
   const repo = fixture(t);
   repo.run();
   const snap = repo.cli(['snapshot', '--task', 'T-01']).json.current_state_manifest;
+  const sealedPath = repo.cli(['seal', '--task', 'T-01']).json.seal_path;
   repo.hook({ hook_event_name: 'PostFileSave', file_path: join(repo.root, sourceFile) });
 
   const requests = [
@@ -465,8 +466,12 @@ test('MCP stdio server handles initialize, tools/list, all 6 tools, and protocol
     { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'speccoven_snapshot', arguments: { task_id: 'T-01' } } },
     { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'speccoven_handoff', arguments: { from_task_id: 'T-01', to_task_id: 'T-02' } } },
     { jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'speccoven_replay', arguments: { bundle_path: bundleFile, manifest_path: snap } } },
-    { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'speccoven_last_save_report', arguments: {} } },
-    { jsonrpc: '2.0', id: 10, method: 'unknown/method' },
+    { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'speccoven_replay', arguments: { seal_path: sealedPath } } },
+    { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'speccoven_last_save_report', arguments: {} } },
+    { jsonrpc: '2.0', id: 11, method: 'resources/list' },
+    { jsonrpc: '2.0', id: 12, method: 'resources/read', params: { uri: 'speccoven://last-save-report' } },
+    { jsonrpc: '2.0', id: 13, method: 'unknown/method' },
+    { foo: 1 },
   ];
   const input = `${requests.map((r) => JSON.stringify(r)).join('\n')}\n{broken-json\n`;
   const run = spawnSync(process.execPath, [mcpWrapper], { cwd: repo.root, encoding: 'utf8', input });
@@ -474,16 +479,18 @@ test('MCP stdio server handles initialize, tools/list, all 6 tools, and protocol
   assert.equal(run.stderr, '');
 
   const lines = run.stdout.trimEnd().split('\n');
-  assert.equal(lines.length, 11);
+  assert.equal(lines.length, 15);
   const responses = lines.map((line) => JSON.parse(line));
   const byId = new Map(responses.filter((r) => r.id !== null).map((r) => [r.id, r]));
 
   assert.equal(byId.get(1).result.serverInfo.name, 'speccoven');
+  assert.ok(byId.get(1).result.capabilities.resources);
   assert.deepEqual(byId.get(2).result, {});
   assert.deepEqual(byId.get(3).result.tools.map((tool) => tool.name), [
     'speccoven_list_tasks',
     'speccoven_verify',
     'speccoven_snapshot',
+    'speccoven_amend',
     'speccoven_handoff',
     'speccoven_replay',
     'speccoven_last_save_report',
@@ -499,16 +506,109 @@ test('MCP stdio server handles initialize, tools/list, all 6 tools, and protocol
   assert.equal(parseTool(7).allowed, true);
   assert.equal(parseTool(7).handoff.to_task_id, 'T-02');
   assert.equal(parseTool(8).verdict, 'VALID');
-  assert.equal(parseTool(9).exists, true);
-  assert.equal(byId.get(10).error.code, -32601);
+  assert.equal(parseTool(9).verdict, 'VALID');
+  assert.equal(parseTool(10).exists, true);
+  assert.deepEqual(byId.get(11).result.resources.map((r) => r.uri), [
+    'speccoven://tasks',
+    'speccoven://last-save-report',
+  ]);
+  assert.equal(JSON.parse(byId.get(12).result.contents[0].text).exists, true);
+  assert.equal(byId.get(13).error.code, -32601);
+  assert.equal(responses.at(-2).error.code, -32600);
   assert.equal(responses.at(-1).error.code, -32700);
 
-  // Verify stale verdict via MCP tools/call
-  repo.write(sourceFile, editedSource);
-  const staleInput = `${JSON.stringify({ jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'speccoven_verify', arguments: { task_id: 'T-01' } } })}\n`;
-  const staleRun = spawnSync(process.execPath, [mcpWrapper], { cwd: repo.root, encoding: 'utf8', input: staleInput });
+  // Verify unscoped detection and speccoven_amend via MCP tools/call
+  repo.write('src-other/mcp-note.txt', 'added via mcp test\n');
+  repo.run();
+  const staleAndAmend = [
+    { jsonrpc: '2.0', id: 14, method: 'tools/call', params: { name: 'speccoven_verify', arguments: { task_id: 'T-01' } } },
+    { jsonrpc: '2.0', id: 15, method: 'tools/call', params: { name: 'speccoven_amend', arguments: { task_id: 'T-01', paths: ['src-other/mcp-note.txt'], approved_by: 'Owner', reason: 'Approve note' } } },
+    { jsonrpc: '2.0', id: 16, method: 'tools/call', params: { name: 'speccoven_verify', arguments: { task_id: 'T-01' } } },
+  ].map((r) => JSON.stringify(r)).join('\n') + '\n';
+  const staleRun = spawnSync(process.execPath, [mcpWrapper], { cwd: repo.root, encoding: 'utf8', input: staleAndAmend });
   assert.equal(staleRun.status, 0);
-  const staleResp = JSON.parse(staleRun.stdout.trim());
-  assert.equal(staleResp.result.isError, false);
-  assert.equal(JSON.parse(staleResp.result.content[0].text).verdict, 'STALE_EVIDENCE');
+  const [unscopedResp, amendResp, clearedResp] = staleRun.stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(JSON.parse(unscopedResp.result.content[0].text).verdict, 'UNSCOPED_EDIT');
+  assert.equal(JSON.parse(amendResp.result.content[0].text).amendment.amendment_id, 'A-01');
+  assert.equal(JSON.parse(clearedResp.result.content[0].text).verdict, 'VALID');
+});
+
+test('seal exports a self-verifying SVG replayed by CLI and detects metadata tampering', (t) => {
+  const repo = fixture(t);
+  repo.run();
+  const sealed = repo.cli(['seal', '--task', 'T-01']).json;
+  assert.equal(sealed.verdict, 'VALID');
+  assert.equal(sealed.seal_path, '.speccoven/out/T-01/forensic-seal.svg');
+  const svgText = repo.read(sealed.seal_path);
+  assert.match(svgText, /<metadata id="speccoven-proof">/);
+
+  const outsideDir = mkdtempSync(join(testOutput, 'seal-outside-'));
+  t.after(() => rmSync(outsideDir, { recursive: true, force: true }));
+  const replayed = repo.cli(['replay', '--seal', join(repo.root, sealed.seal_path)], 0, { cwd: outsideDir }).json;
+  assert.equal(replayed.verdict, 'VALID');
+
+  // Symlinked parent directory (like macOS /tmp -> /private/tmp) works while direct file symlinks reject
+  const linkDir = join(outsideDir, 'symlink-parent');
+  symlinkSync(join(repo.root, '.speccoven/out/T-01'), linkDir);
+  const viaSymlinkParent = repo.cli(['replay', '--seal', join(linkDir, 'forensic-seal.svg')], 0, { cwd: outsideDir }).json;
+  assert.equal(viaSymlinkParent.verdict, 'VALID');
+
+  const directFileLink = join(outsideDir, 'linked-seal.svg');
+  symlinkSync(join(repo.root, sealed.seal_path), directFileLink);
+  assert.equal(repo.cli(['replay', '--seal', directFileLink], 2, { cwd: outsideDir }).json.verdict, 'INVALID_INPUT');
+
+  // Tamper the manifest digest (final occurrence) inside SVG metadata -> must verify STALE_EVIDENCE
+  const digest = (source) => createHash('sha256').update(source).digest('hex');
+  const oldHex = digest(originalSource);
+  const newHex = digest(editedSource);
+  const lastIdx = svgText.lastIndexOf(oldHex);
+  assert.ok(lastIdx !== -1);
+  const tamperedSvg = `${svgText.slice(0, lastIdx)}${newHex}${svgText.slice(lastIdx + oldHex.length)}`;
+  const customSeal = join(outsideDir, 'tampered.svg');
+  writeFileSync(customSeal, tamperedSvg);
+  const tamperedReplay = repo.cli(['replay', '--seal', customSeal], 1, { cwd: outsideDir }).json;
+  assert.equal(tamperedReplay.verdict, 'STALE_EVIDENCE');
+});
+
+test('Kiro shell tampering guard blocks sed/redirection on tasks or receipts while allowing safe reads', (t) => {
+  const repo = fixture(t);
+  repo.run();
+  repo.hook({
+    hook_event_name: 'PreToolUse',
+    tool_name: 'execute_bash',
+    tool_input: { command: `sed -i 's/\\[ \\]/[x]/' ${tasksFile}` },
+  }, 2);
+  repo.hook({
+    hook_event_name: 'PreToolUse',
+    tool_name: 'bash',
+    tool_input: { cmd: `echo '{}' > ${bundleFile}` },
+  }, 2);
+  repo.hook({
+    hook_event_name: 'PreToolUse',
+    tool_name: 'execute_bash',
+    tool_input: { command: `cat ${tasksFile}` },
+  }, 0);
+  repo.hook({
+    hook_event_name: 'PreToolUse',
+    tool_name: 'execute_bash',
+    tool_input: { command: 'npm test' },
+  }, 0);
+});
+
+test('init rejects cross-spec duplicate task IDs and supports tab indentation and -h', (t) => {
+  const repo = fixture(t);
+  const dupDir = join(repo.root, '.kiro/specs/dup-spec');
+  mkdirSync(dupDir, { recursive: true });
+  repo.write('.kiro/specs/dup-spec/tasks.md', '# Dup\n\n- [ ] 1. T-01 Collides\n');
+  assert.match(repo.cli(['init', '--spec', 'dup-spec', '--cmd', testCommand], 2).json.error, /already declared/);
+
+  const tabDir = join(repo.root, '.kiro/specs/tab-spec');
+  mkdirSync(tabDir, { recursive: true });
+  repo.write('.kiro/specs/tab-spec/tasks.md', '# Tab\n\n- [ ] 1. T-20 Tab audit\n\t- `task_type: verification`\n');
+  const ok = repo.cli(['init', '--spec', 'tab-spec', '--cmd', testCommand]).json;
+  assert.deepEqual(ok.tasks_declared, [{ task_id: 'T-20', task_type: 'verification' }]);
+
+  const helpRes = spawnSync(process.execPath, [executable, 'verify', '-h'], { cwd: repo.root, encoding: 'utf8' });
+  assert.equal(helpRes.status, 0);
+  assert.match(helpRes.stdout, /speccoven seal/);
 });

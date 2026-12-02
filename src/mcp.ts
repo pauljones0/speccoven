@@ -5,9 +5,11 @@ import {
   listDeclaredTasks,
   readLastSaveReport,
   replayFiles,
+  replaySealFile,
   snapshotTask,
   verifyTask,
 } from './local/actions.js';
+import { amendTaskScope } from './local/policy.js';
 import { repositoryRoot } from './local/repository.js';
 
 type JsonRpcId = string | number | null;
@@ -17,6 +19,14 @@ interface ToolDefinition {
   description: string;
   inputSchema: Record<string, unknown>;
   run: (args: Record<string, unknown>) => unknown;
+}
+
+interface ResourceDefinition {
+  uri: string;
+  name: string;
+  description: string;
+  mimeType: string;
+  read: () => unknown;
 }
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -32,6 +42,14 @@ function requiredString(args: Record<string, unknown>, key: string): string {
     throw new EvidenceInputError(`${key} must be a non-empty string`);
   }
   return value;
+}
+
+function requiredStringArray(args: Record<string, unknown>, key: string): string[] {
+  const value = args[key];
+  if (!Array.isArray(value) || !value.length || value.some((entry) => typeof entry !== 'string' || !entry.trim())) {
+    throw new EvidenceInputError(`${key} must be a non-empty array of strings`);
+  }
+  return value as string[];
 }
 
 function resolveBaseDir(args: Record<string, unknown>): string {
@@ -93,6 +111,35 @@ const TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: 'speccoven_amend',
+    description: 'Append an ordered, owner-approved scope amendment to task-policy.json without rewriting existing check runs.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task_id: { type: 'string', description: 'Task identifier such as T-01.' },
+        paths: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Repository-relative paths or trailing-slash directory prefixes to approve.',
+        },
+        approved_by: { type: 'string', description: 'Reviewer or owner approving this scope amendment.' },
+        reason: { type: 'string', description: 'Short explanation recorded in the audit trail.' },
+        cwd: { type: 'string', description: 'Optional working directory inside the target Git repository.' },
+      },
+      required: ['task_id', 'paths', 'approved_by', 'reason'],
+      additionalProperties: false,
+    },
+    run: (args) => {
+      const root = repositoryRoot(resolveBaseDir(args));
+      return amendTaskScope(root, {
+        taskId: requiredString(args, 'task_id'),
+        paths: requiredStringArray(args, 'paths'),
+        approvedBy: requiredString(args, 'approved_by'),
+        reason: requiredString(args, 'reason'),
+      });
+    },
+  },
+  {
     name: 'speccoven_handoff',
     description: 'Emit a task handoff brief only when the source task verifies strictly as VALID.',
     inputSchema: {
@@ -114,19 +161,25 @@ const TOOLS: ToolDefinition[] = [
   },
   {
     name: 'speccoven_replay',
-    description: 'Deterministically replay and verify any evidence-bundle.json and current-state-manifest.json pair without requiring a Git repo.',
+    description: 'Deterministically replay either an evidence-bundle + manifest JSON pair OR a self-verifying Forensic Seal SVG without requiring a Git repo.',
     inputSchema: {
       type: 'object',
       properties: {
-        bundle_path: { type: 'string', description: 'Path to evidence-bundle.json.' },
-        manifest_path: { type: 'string', description: 'Path to current-state-manifest.json.' },
+        bundle_path: { type: 'string', description: 'Path to evidence-bundle.json (pair with manifest_path).' },
+        manifest_path: { type: 'string', description: 'Path to current-state-manifest.json (pair with bundle_path).' },
+        seal_path: { type: 'string', description: 'Path to a self-verifying forensic-seal.svg artifact.' },
         cwd: { type: 'string', description: 'Optional base directory for resolving relative paths.' },
       },
-      required: ['bundle_path', 'manifest_path'],
       additionalProperties: false,
     },
     run: (args) => {
       const baseDir = resolveBaseDir(args);
+      if (args.seal_path !== undefined) {
+        if (args.bundle_path !== undefined || args.manifest_path !== undefined) {
+          throw new EvidenceInputError('Provide either seal_path OR bundle_path + manifest_path');
+        }
+        return replaySealFile(baseDir, requiredString(args, 'seal_path')).result;
+      }
       return replayFiles(baseDir, requiredString(args, 'bundle_path'), requiredString(args, 'manifest_path')).result;
     },
   },
@@ -147,7 +200,36 @@ const TOOLS: ToolDefinition[] = [
   },
 ];
 
+const RESOURCES: ResourceDefinition[] = [
+  {
+    uri: 'speccoven://tasks',
+    name: 'Declared SpecCoven Tasks',
+    description: 'All declared tasks across .kiro/specs/*/task-policy.json with receipt presence status.',
+    mimeType: 'application/json',
+    read: () => {
+      const root = repositoryRoot(process.cwd());
+      return { repository_root: root, tasks: listDeclaredTasks(root) };
+    },
+  },
+  {
+    uri: 'speccoven://last-save-report',
+    name: 'Last PostFileSave Report',
+    description: 'Latest drift and scope diagnostic written to .speccoven/out/last-save-report.json.',
+    mimeType: 'application/json',
+    read: () => {
+      const root = repositoryRoot(process.cwd());
+      return readLastSaveReport(root);
+    },
+  },
+];
+
 const toolMap = new Map(TOOLS.map((tool) => [tool.name, tool]));
+const resourceMap = new Map(RESOURCES.map((resource) => [resource.uri, resource]));
+
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EPIPE') return;
+  throw error;
+});
 
 function send(message: object): void {
   process.stdout.write(`${JSON.stringify(message)}\n`);
@@ -180,14 +262,13 @@ function handleLine(rawLine: string): void {
 
   const req = message as Record<string, unknown>;
   const id = req.id as JsonRpcId | undefined;
-  const isNotification = id === undefined;
-
-  if (req.jsonrpc !== '2.0' || typeof req.method !== 'string') {
-    if (!isNotification) sendError(id ?? null, -32600, 'Invalid Request');
+  const validEnvelope = req.jsonrpc === '2.0' && typeof req.method === 'string';
+  if (!validEnvelope) {
+    sendError(id ?? null, -32600, 'Invalid Request');
     return;
   }
 
-  if (isNotification) return;
+  if (id === undefined) return;
 
   const params = req.params === undefined ? {} : req.params;
   switch (req.method) {
@@ -200,7 +281,7 @@ function handleLine(rawLine: string): void {
         : '2025-03-26';
       sendResult(id, {
         protocolVersion,
-        capabilities: { tools: {} },
+        capabilities: { tools: {}, resources: {} },
         serverInfo: { name: 'speccoven', version: '0.1.0' },
       });
       return;
@@ -213,6 +294,39 @@ function handleLine(rawLine: string): void {
         tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
       });
       return;
+    case 'resources/list':
+      sendResult(id, {
+        resources: RESOURCES.map(({ uri, name, description, mimeType }) => ({ uri, name, description, mimeType })),
+      });
+      return;
+    case 'resources/read': {
+      let readParams: Record<string, unknown>;
+      try {
+        readParams = asObject(params);
+      } catch (error) {
+        sendError(id, -32602, error instanceof Error ? error.message : String(error));
+        return;
+      }
+      const uri = readParams.uri;
+      if (typeof uri !== 'string' || !uri) {
+        sendError(id, -32602, 'Resource uri must be a non-empty string');
+        return;
+      }
+      const resource = resourceMap.get(uri);
+      if (!resource) {
+        sendError(id, -32602, `Unknown resource: ${uri}`);
+        return;
+      }
+      try {
+        const data = resource.read();
+        sendResult(id, {
+          contents: [{ uri: resource.uri, mimeType: resource.mimeType, text: JSON.stringify(data, null, 2) }],
+        });
+      } catch (error) {
+        sendError(id, -32603, error instanceof Error ? error.message : String(error));
+      }
+      return;
+    }
     case 'tools/call': {
       let callParams: Record<string, unknown>;
       try {

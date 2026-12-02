@@ -2,7 +2,7 @@
 
 ## Architecture
 
-The Node.js CLI reads local Git state, hashes working-tree bytes with SHA-256, and records the results of explicitly invoked checks. One pure TypeScript verifier validates and compares a receipt and a current manifest. The CLI calls it with a fresh local snapshot or via `speccoven replay --bundle <file> --manifest <file>`. The static browser app runs the same compiled module across three tabs: an interactive **Live Specimen Lab** (isolated ES-module Web Worker test execution + Web Crypto SHA-256), a **Forensic Verifier** (5 CLI fixtures, archived SpecCoven dogfood index, drag-and-drop/paste JSON, visual SHA-256 DNA diffing, and SVG provenance graph), and an **Invariant Fuzzer** (seeded browser EARS property suite). The shared verifier module takes all decision inputs as arguments and uses zero LLM tokens, network calls, or ambient state. See [the receipt design decision](../../../DECISIONS.md).
+The Node.js CLI reads local Git state, hashes working-tree bytes with SHA-256, and records the results of explicitly invoked checks. One pure TypeScript verifier validates and compares a receipt and a current manifest, while a pure SVG seal codec (`src/core/seal.ts`) embeds and verifies portable `<metadata id="speccoven-proof">` verdict seals. The CLI calls them with a fresh local snapshot, `speccoven seal --task <id>`, or offline via `speccoven replay (--bundle <file> --manifest <file> | --seal <file.svg>)`. The static browser app runs the exact same compiled core modules (`evidence.js`, `verify.js`, `seal.js`) across three tabs: an interactive **Live Specimen Lab** (isolated ES-module Web Worker test execution + Web Crypto SHA-256), a **Forensic Verifier** (5 CLI fixtures, archived SpecCoven dogfood index, `.json`/`.svg` seal drag-and-drop/paste, zero-backend `#proof=` permalinks, visual SHA-256 DNA diffing, and SVG provenance graph), and an **Invariant Fuzzer** (seeded browser EARS property suite). The shared verifier module takes all decision inputs as arguments and uses zero LLM tokens, network calls, or ambient state. See [the receipt design decision](../../../DECISIONS.md).
 
 ## Receipt and manifest contract
 
@@ -40,11 +40,11 @@ Show the per-check reason and exact before/current hashes for each drifted path,
 
 ## Kiro and handoff
 
-The Kiro `PreToolUse` hook invokes `node bin/kiro-hook.js`, which fails closed with exit `2` if `dist/` is not built. It examines file edits (`str_replace`, `fs_write`, `fs_append`, `edit_file`, `write_file`) to a managed `tasks.md` and invokes `verify` for each task moving to `[x]`. A failing verdict stops the tool before it writes the checkbox. Save substantive task text changes and rerun checks before completing the task. The `PostFileSave` hook runs after Kiro edits a file and publishes diagnostics under `.speccoven/out/last-save-report.json`, where Kiro can read the changed path and prior/current hashes. Shell and editor changes enter the same comparison on explicit verification or handoff.
+The Kiro `PreToolUse` hook invokes `node bin/kiro-hook.js` in-process (no per-task subprocess spawn), failing closed with exit `2` if `dist/` is not built. It examines file edits (`str_replace`, `fs_write`, `fs_append`, `edit_file`, `write_file`) to a managed `tasks.md` using the shared `evaluateCompletionGate` core helper AND blocks mutating shell commands (`execute_bash`, `bash`, `shell`) targeting managed `tasks.md` or `.speccoven/out/` files. A failing verdict stops the tool before it modifies completion state. Save substantive task text changes and rerun checks before completing the task. The `PostFileSave` hook runs after Kiro edits a file and publishes diagnostics under `.speccoven/out/last-save-report.json`, where Kiro can read the changed path and prior/current hashes. Shell and editor changes enter the same comparison on explicit verification or handoff.
 
-The local `handoff --from T-01 --to T-02` command emits a brief only for a source verdict of `VALID`. Its brief contains the task IDs, source commit, evidence location, and target task list. See the [Kiro live acceptance transcript](../../../SPIKE_LOG.md#2026-11-28--phase-2-kiro-integration).
+The local `handoff --from T-01 --to T-02` command delegates decision logic to `evaluateHandoffGate`, emitting a brief only for a source verdict of `VALID`. Its brief contains the task IDs, source commit, evidence location, and target task list. See the [Kiro live acceptance transcript](../../../SPIKE_LOG.md#2026-11-28--phase-2-kiro-integration).
 
-To streamline onboarding and agent inspection, `speccoven init` scaffolds `task-policy.json` from `tasks.md` and `HEAD`, and `speccoven amend` appends sequential `ScopeAmendment` entries atomically without altering receipts. The zero-dependency NDJSON stdio MCP server (`bin/speccoven-mcp.js`, configured in `.kiro/settings/mcp.json`) shares `src/local/actions.ts` with the CLI so Kiro can call `speccoven_list_tasks`, `speccoven_verify`, `speccoven_snapshot`, `speccoven_handoff`, `speccoven_replay`, and `speccoven_last_save_report` as native tools.
+To streamline onboarding and agent inspection, `speccoven init` scaffolds `task-policy.json` from `tasks.md` and `HEAD` (guarding against cross-spec task ID collisions), `speccoven amend` appends sequential `ScopeAmendment` entries atomically without altering receipts, and `speccoven seal` writes portable self-verifying SVG seals. The zero-dependency NDJSON stdio MCP server (`bin/speccoven-mcp.js`, configured in `.kiro/settings/mcp.json`) shares `src/local/actions.ts` and `src/local/policy.ts` with the CLI so Kiro can call `speccoven_list_tasks`, `speccoven_verify`, `speccoven_snapshot`, `speccoven_amend`, `speccoven_handoff`, `speccoven_replay`, and `speccoven_last_save_report` as native tools and read `speccoven://tasks` and `speccoven://last-save-report` as MCP resources.
 
 Dogfood by gathering receipts for managed tasks on SpecCoven itself and verifying the checkbox transition. Keep the CLI-generated receipt and matching manifest as a paired capture. Document which commit they describe, since a later commit that archives them changes HEAD.
 
@@ -56,7 +56,7 @@ Label the comparisons as recomputed and the check execution, Git identity, diges
 
 ## Correctness properties
 
-Implement the linked fast-check properties inside the spec directory in Phase 2. Use fresh, stale, missing, out-of-scope, and verification-only controls for the Phase 1 CLI spike. In Phase 3, run parity comparisons against reordered, malformed, and mismatched inputs as well as the four valid fixture pairs.
+Implement the linked fast-check properties inside the spec directory in Phase 2 (expanded to `P1`–`P5` across Node and browser). Use fresh, stale, missing, out-of-scope, and verification-only controls for the CLI spike, and run parity comparisons against reordered, malformed, and mismatched inputs as well as all five fixture pairs (`valid`, `stale`, `unscoped`, `missing`, `verification`).
 
 | Property | Requirement | Generated invariant |
 | --- | --- | --- |
@@ -64,5 +64,6 @@ Implement the linked fast-check properties inside the spec directory in Phase 2.
 | P2 | 2.4 | A verification task that has a fresh passing check and zero edits produces `VERIFICATION_ONLY_PASS`. |
 | P3 | 2.5 | A successful check rerun on the edited in-scope state restores `VALID`. |
 | P4 | 3.2 | Appending an approval for an already-observed edit clears `UNSCOPED_EDIT` and preserves the original scope and run history. |
+| P5 | 6.2 | Permuting file hashes, changed paths, or check order never alters the computed `verifyEvidence` result. |
 
 Measure shared evaluation and CLI end-to-end verification separately on the demo repository. Include CLI startup and collection in the latter and exclude the time spent running the check command. Record environment and sample timings in [SPIKE_LOG.md](../../../SPIKE_LOG.md). Measure the browser evaluator separately using the same fixtures.

@@ -1,10 +1,11 @@
 import { join, resolve } from 'node:path';
 import { EvidenceInputError, outputDirectory, parseManifest, taskIdPattern, taskPolicyPath } from '../core/evidence.js';
 import type { TaskBinding } from '../core/evidence.js';
-import { isPassingVerdict, verifyEvidence } from '../core/verify.js';
-import type { VerificationResult } from '../core/verify.js';
-import { assertNoActiveRun, manifestPath, readReceipt, receiptPath, writeManifest } from './receipts.js';
-import { captureManifest, readJson, readOptionalFile, readTaskBinding, readTaskBindings } from './repository.js';
+import { extractProofFromSvg, renderForensicSealSvg } from '../core/seal.js';
+import { evaluateHandoffGate, isPassingVerdict, verifyEvidence } from '../core/verify.js';
+import type { HandoffDecision, Verdict, VerificationResult } from '../core/verify.js';
+import { assertNoActiveRun, manifestPath, readReceipt, receiptPath, writeManifest, writeSealSvg } from './receipts.js';
+import { captureManifest, readJson, readOptionalFile, readStandaloneFile, readTaskBinding, readTaskBindings } from './repository.js';
 
 export function verifyTask(root: string, taskId: string): { result: VerificationResult; commit: string } {
   if (!taskIdPattern.test(taskId)) throw new EvidenceInputError('task_id must identify a task such as T-01');
@@ -34,24 +35,7 @@ export function snapshotTask(root: string, taskId: string): {
   };
 }
 
-export type HandoffOutcome =
-  | {
-    allowed: true;
-    payload: {
-      verdict: 'VALID';
-      handoff: {
-        from_task_id: string;
-        to_task_id: string;
-        source_commit_sha: string;
-        evidence_bundle: string;
-        target_tasks_file: string;
-      };
-    };
-  }
-  | {
-    allowed: false;
-    payload: VerificationResult;
-  };
+export type HandoffOutcome = HandoffDecision;
 
 export function buildHandoff(root: string, from: string, to: string): HandoffOutcome {
   if (!taskIdPattern.test(from) || !taskIdPattern.test(to) || from === to) {
@@ -62,33 +46,57 @@ export function buildHandoff(root: string, from: string, to: string): HandoffOut
     return { allowed: false, payload: result };
   }
   const target = readTaskBinding(root, to);
-  return {
-    allowed: true,
-    payload: {
-      verdict: 'VALID',
-      handoff: {
-        from_task_id: from,
-        to_task_id: to,
-        source_commit_sha: commit,
-        evidence_bundle: receiptPath(from),
-        target_tasks_file: target.tasks_file,
-      },
-    },
-  };
+  return evaluateHandoffGate(from, to, target.tasks_file, commit, receiptPath(from), result);
 }
 
 export function replayFiles(cwd: string, bundleFile: string, manifestFile: string): {
   result: VerificationResult;
   passing: boolean;
 } {
-  const bundleObserved = readOptionalFile(resolve(cwd, bundleFile));
+  const bundleObserved = readStandaloneFile(resolve(cwd, bundleFile));
   if (!bundleObserved) throw new EvidenceInputError(`Evidence bundle ${JSON.stringify(bundleFile)} is missing`);
-  const manifestObserved = readOptionalFile(resolve(cwd, manifestFile));
+  const manifestObserved = readStandaloneFile(resolve(cwd, manifestFile));
   if (!manifestObserved) throw new EvidenceInputError(`Current-state manifest ${JSON.stringify(manifestFile)} is missing`);
   const bundle = readJson(bundleObserved.bytes, bundleFile);
   const manifest = readJson(manifestObserved.bytes, manifestFile);
   const result = verifyEvidence(bundle, manifest);
   return { result, passing: isPassingVerdict(result.verdict) };
+}
+
+export function replaySealFile(cwd: string, sealFile: string): {
+  result: VerificationResult;
+  passing: boolean;
+} {
+  const observed = readStandaloneFile(resolve(cwd, sealFile));
+  if (!observed) throw new EvidenceInputError(`Forensic seal ${JSON.stringify(sealFile)} is missing`);
+  const { bundle, manifest } = extractProofFromSvg(observed.bytes.toString('utf8'));
+  const result = verifyEvidence(bundle, manifest);
+  return { result, passing: isPassingVerdict(result.verdict) };
+}
+
+export function exportSealForTask(
+  root: string,
+  taskId: string,
+  cwd?: string,
+  outFile?: string,
+): { task_id: string; verdict: Verdict; seal_path: string } {
+  if (!taskIdPattern.test(taskId)) throw new EvidenceInputError('task_id must identify a task such as T-01');
+  assertNoActiveRun(root, taskId);
+  const receipt = readReceipt(root, taskId);
+  if (receipt === undefined) {
+    throw new EvidenceInputError(`Evidence bundle ${receiptPath(taskId)} is missing; run a check before sealing`);
+  }
+  const manifest = captureManifest(root, taskId);
+  const result = verifyEvidence(receipt, manifest);
+  assertNoActiveRun(root, taskId);
+  const svg = renderForensicSealSvg(receipt, manifest, result);
+  const resolvedOut = outFile ? resolve(cwd ?? root, outFile) : undefined;
+  const saved = writeSealSvg(root, taskId, svg, resolvedOut);
+  return {
+    task_id: taskId,
+    verdict: result.verdict,
+    seal_path: outFile ?? saved,
+  };
 }
 
 export function listDeclaredTasks(root: string): (TaskBinding & { policy_file: string; has_receipt: boolean })[] {

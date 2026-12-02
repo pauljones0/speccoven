@@ -1,0 +1,459 @@
+{
+  "schema_version": 1,
+  "tasks_file": ".kiro/specs/speccoven-core/tasks.md",
+  "task_id": "T-08",
+  "task_type": "code",
+  "git_base_commit": "68bb0f3e1c6e1a59933d2102e82e9d26f5040ad2",
+  "declared_scope": [
+    ".github/workflows/pages.yml",
+    ".kiro/hooks/",
+    ".kiro/specs/speccoven-core/design.md",
+    ".kiro/specs/speccoven-core/properties.test.mjs",
+    ".kiro/steering/",
+    "DECISIONS.md",
+    "PLAN.md",
+    "README.md",
+    "SPIKE_LOG.md",
+    "SUBMISSION_CHECKLIST.md",
+    "bin/",
+    "package-lock.json",
+    "package.json",
+    "scripts/",
+    "src/",
+    "test/",
+    "tsconfig.json",
+    "web/"
+  ],
+  "approved_scope_amendments": [],
+  "required_checks": [
+    {
+      "check_id": "test",
+      "command": "npm test"
+    }
+  ],
+  "check_runs": [
+    {
+      "commit_sha": "7d4d491e79ddbf66da2a89913e06d1acb61a14b0",
+      "working_tree_file_hashes": [
+        {
+          "path": ".github/workflows/pages.yml",
+          "sha256": "0888afcf3f2dc7d6b95e35a913e093f77352430926671ff0bc92575f2e5b3109",
+          "mode": "100644"
+        },
+        {
+          "path": ".kiro/hooks/speccoven.json",
+          "sha256": "04e3be1756d354e63850f57c836b76dfd1155f9d1472d40438bdfa13775e94c8",
+          "mode": "100644"
+        },
+        {
+          "path": ".kiro/specs/speccoven-core/design.md",
+          "sha256": "a7b3ca32382b381883282bd338c699309dbd87a8ac0d12f59bf4339670ed30bf",
+          "mode": "100644"
+        },
+        {
+          "path": ".kiro/specs/speccoven-core/properties.test.mjs",
+          "sha256": "4a51baa69d518a65853d41c06009e84dd65d33d6f0e53cda0026949722f3ba6c",
+          "mode": "100644"
+        },
+        {
+          "path": ".kiro/specs/speccoven-core/tasks.md",
+          "sha256": "d28572f9b5e69582192f67bdba5d82043c7ede65a1c6896585a0faf8aa9f7e05",
+          "mode": "100644",
+          "comparison_sha256": "e93dd101afc88b21d469d3d282c5a7e52bc859e0e3385b89bf538d13943b076b"
+        },
+        {
+          "path": ".kiro/steering/epistemic-rules.md",
+          "sha256": "03b8ce9314a55d45a6291cb23f62ecc44c9ea913883faf9a041b405a3bdad6ee",
+          "mode": "100644"
+        },
+        {
+          "path": "DECISIONS.md",
+          "sha256": "e1c45c776460a784dc039f5058e5fd9fd1c2a074515c4053f39f64e5d3171eeb",
+          "mode": "100644"
+        },
+        {
+          "path": "PLAN.md",
+          "sha256": "b198e38a96a0ae6a9868ffed120f8461b6104fb28aa69a379ca4e09ce3756ef5",
+          "mode": "100644"
+        },
+        {
+          "path": "README.md",
+          "sha256": "e4309baf349f97bcb06dfff74ddad7f66e734bb5eb032b86e8fa3096defb85df",
+          "mode": "100644"
+        },
+        {
+          "path": "SPIKE_LOG.md",
+          "sha256": "6e6d0296b5c0109ee63e699ac8341bf6ba37d442879808a81ee35c296564f847",
+          "mode": "100644"
+        },
+        {
+          "path": "SUBMISSION_CHECKLIST.md",
+          "sha256": "4e5460beacba8821158ba7dadd8199ef2ebf043851a346af355b7e0e02f24cde",
+          "mode": "100644"
+        },
+        {
+          "path": "bin/speccoven.js",
+          "sha256": "53e4293b8109ecbeb3955ee4ce138d99cb6a2358fa3c547f4e916d6459a36003",
+          "mode": "100755"
+        },
+        {
+          "path": "package-lock.json",
+          "sha256": "b10fbb34bed722aacea47d6c003257d2cc9d3f3465a1b763a5311507eae5f392",
+          "mode": "100644"
+        },
+        {
+          "path": "package.json",
+          "sha256": "539ee1fda8a19431cb7728f2c5257a96fb361611fd8558eddf295fcfa999a5c8",
+          "mode": "100644"
+        },
+        {
+          "path": "scripts/build-web.mjs",
+          "sha256": "7f7d5c1800351855e6bb062c059ef040e046721ec38e063380e5c765fcee77f0",
+          "mode": "100644"
+        },
+        {
+          "path": "scripts/generate-fixtures.mjs",
+          "sha256": "f33888cfd1591e792bdc3a7083d5dfe9ccbddfca0e206b79d773d8ecd3d37c35",
+          "mode": "100644"
+        },
+        {
+          "path": "src/cli.ts",
+          "sha256": "fa090dbb7a318e8e754ff44e016291808fc7956b14d77932122c71fa9e86a9c3",
+          "mode": "100644"
+        },
+        {
+          "path": "src/core/evidence.ts",
+          "sha256": "3604dc97a4054423af793d32bc3caaff4b5aae7b1ff3724c547678667ff007d9",
+          "mode": "100644"
+        },
+        {
+          "path": "src/core/verify.ts",
+          "sha256": "8e9a9d9e561848b16896e9b87ace03ad9f47a0db9f2a4eb6259d96c7e70312fa",
+          "mode": "100644"
+        },
+        {
+          "path": "src/local/kiro-hook.ts",
+          "sha256": "cd07af1a96bd25a78e8b8285cfb816d6fc16bfd1d93ba09201ca9fe72a7cecbd",
+          "mode": "100644"
+        },
+        {
+          "path": "src/local/receipts.ts",
+          "sha256": "c79cf35b7376011d49abfa84960c7d80d5bb91d5c2de4ccf9ba44cb108df89a5",
+          "mode": "100644"
+        },
+        {
+          "path": "src/local/repository.ts",
+          "sha256": "948e7ff1a08e20b308c5cb2d221e20446beb8131bfbb2ed2eed017f4a6ee3155",
+          "mode": "100644"
+        },
+        {
+          "path": "test/cli.test.mjs",
+          "sha256": "777a32fed01710d54298ad82275f0d1f2837d6682ebfa4f1ca5507deef778472",
+          "mode": "100644"
+        },
+        {
+          "path": "tsconfig.json",
+          "sha256": "752f1c47cd38a074e75b38a20931ccab3951c2e5d534c8975dd6b149a4efa6ef",
+          "mode": "100644"
+        },
+        {
+          "path": "web/app.js",
+          "sha256": "21beb4f0afa2830af1c358c8044beea9b1df4ffd2e1d881f07aa5382853166d5",
+          "mode": "100644"
+        },
+        {
+          "path": "web/fixtures/stale/current-state-manifest.json",
+          "sha256": "15cb5926988153309336fe7fbacaa2f467870bf72adfce4ba6bc6a6b8458bcd8",
+          "mode": "100644"
+        },
+        {
+          "path": "web/fixtures/stale/evidence-bundle.json",
+          "sha256": "49dccdbc6639ba7731b610a8a700dbb1c5e0021b3cfcbed0e92c02630cfd20f6",
+          "mode": "100644"
+        },
+        {
+          "path": "web/fixtures/unscoped/current-state-manifest.json",
+          "sha256": "6d5e610b83ee132366930c5afa60c7080d3a04455e42e5422edea305f54291d8",
+          "mode": "100644"
+        },
+        {
+          "path": "web/fixtures/unscoped/evidence-bundle.json",
+          "sha256": "b58a7eaac5bd9d95f6d49c691957315eaebe6f13c952c6058882ae84250527d0",
+          "mode": "100644"
+        },
+        {
+          "path": "web/fixtures/valid/current-state-manifest.json",
+          "sha256": "367ec53f9893f6a2b0879598233956d11a6caab287e76ccb18552bbf53e4fffb",
+          "mode": "100644"
+        },
+        {
+          "path": "web/fixtures/valid/evidence-bundle.json",
+          "sha256": "49dccdbc6639ba7731b610a8a700dbb1c5e0021b3cfcbed0e92c02630cfd20f6",
+          "mode": "100644"
+        },
+        {
+          "path": "web/fixtures/verification/current-state-manifest.json",
+          "sha256": "6405205e39ddfc3ea65a0377b51c7e03842b10cc498cee744b5ccaacbfe1c2d2",
+          "mode": "100644"
+        },
+        {
+          "path": "web/fixtures/verification/evidence-bundle.json",
+          "sha256": "20ccaa36e24a86db9adc6eb5a2ca2a139271de68ad1712e3464248196492c770",
+          "mode": "100644"
+        },
+        {
+          "path": "web/index.html",
+          "sha256": "8490b10a7bc5b06c69a8da6dc07a17a1c96549d9c18529a685605c9ac215bb24",
+          "mode": "100644"
+        },
+        {
+          "path": "web/styles.css",
+          "sha256": "fa4cd60437fb7807a314f6ed8a695257acf999b3e381d33ae95321b210bb9bee",
+          "mode": "100644"
+        }
+      ],
+      "changed_paths": [
+        ".github/workflows/pages.yml",
+        ".kiro/specs/speccoven-core/design.md",
+        "DECISIONS.md",
+        "PLAN.md",
+        "README.md",
+        "SPIKE_LOG.md",
+        "package.json",
+        "scripts/build-web.mjs",
+        "scripts/generate-fixtures.mjs",
+        "src/cli.ts",
+        "src/local/receipts.ts",
+        "test/cli.test.mjs",
+        "web/app.js",
+        "web/fixtures/stale/current-state-manifest.json",
+        "web/fixtures/stale/evidence-bundle.json",
+        "web/fixtures/unscoped/current-state-manifest.json",
+        "web/fixtures/unscoped/evidence-bundle.json",
+        "web/fixtures/valid/current-state-manifest.json",
+        "web/fixtures/valid/evidence-bundle.json",
+        "web/fixtures/verification/current-state-manifest.json",
+        "web/fixtures/verification/evidence-bundle.json",
+        "web/index.html",
+        "web/styles.css"
+      ],
+      "task_checked": false,
+      "check_id": "test",
+      "command": "npm test",
+      "started_at": "2026-11-28T23:28:38.787Z",
+      "finished_at": "2026-11-28T23:28:43.122Z",
+      "exit_code": 0,
+      "signal": null,
+      "execution_error": null,
+      "approved_scope_amendments": [],
+      "after": {
+        "commit_sha": "7d4d491e79ddbf66da2a89913e06d1acb61a14b0",
+        "working_tree_file_hashes": [
+          {
+            "path": ".github/workflows/pages.yml",
+            "sha256": "0888afcf3f2dc7d6b95e35a913e093f77352430926671ff0bc92575f2e5b3109",
+            "mode": "100644"
+          },
+          {
+            "path": ".kiro/hooks/speccoven.json",
+            "sha256": "04e3be1756d354e63850f57c836b76dfd1155f9d1472d40438bdfa13775e94c8",
+            "mode": "100644"
+          },
+          {
+            "path": ".kiro/specs/speccoven-core/design.md",
+            "sha256": "a7b3ca32382b381883282bd338c699309dbd87a8ac0d12f59bf4339670ed30bf",
+            "mode": "100644"
+          },
+          {
+            "path": ".kiro/specs/speccoven-core/properties.test.mjs",
+            "sha256": "4a51baa69d518a65853d41c06009e84dd65d33d6f0e53cda0026949722f3ba6c",
+            "mode": "100644"
+          },
+          {
+            "path": ".kiro/specs/speccoven-core/tasks.md",
+            "sha256": "d28572f9b5e69582192f67bdba5d82043c7ede65a1c6896585a0faf8aa9f7e05",
+            "mode": "100644",
+            "comparison_sha256": "e93dd101afc88b21d469d3d282c5a7e52bc859e0e3385b89bf538d13943b076b"
+          },
+          {
+            "path": ".kiro/steering/epistemic-rules.md",
+            "sha256": "03b8ce9314a55d45a6291cb23f62ecc44c9ea913883faf9a041b405a3bdad6ee",
+            "mode": "100644"
+          },
+          {
+            "path": "DECISIONS.md",
+            "sha256": "e1c45c776460a784dc039f5058e5fd9fd1c2a074515c4053f39f64e5d3171eeb",
+            "mode": "100644"
+          },
+          {
+            "path": "PLAN.md",
+            "sha256": "b198e38a96a0ae6a9868ffed120f8461b6104fb28aa69a379ca4e09ce3756ef5",
+            "mode": "100644"
+          },
+          {
+            "path": "README.md",
+            "sha256": "e4309baf349f97bcb06dfff74ddad7f66e734bb5eb032b86e8fa3096defb85df",
+            "mode": "100644"
+          },
+          {
+            "path": "SPIKE_LOG.md",
+            "sha256": "6e6d0296b5c0109ee63e699ac8341bf6ba37d442879808a81ee35c296564f847",
+            "mode": "100644"
+          },
+          {
+            "path": "SUBMISSION_CHECKLIST.md",
+            "sha256": "4e5460beacba8821158ba7dadd8199ef2ebf043851a346af355b7e0e02f24cde",
+            "mode": "100644"
+          },
+          {
+            "path": "bin/speccoven.js",
+            "sha256": "53e4293b8109ecbeb3955ee4ce138d99cb6a2358fa3c547f4e916d6459a36003",
+            "mode": "100755"
+          },
+          {
+            "path": "package-lock.json",
+            "sha256": "b10fbb34bed722aacea47d6c003257d2cc9d3f3465a1b763a5311507eae5f392",
+            "mode": "100644"
+          },
+          {
+            "path": "package.json",
+            "sha256": "539ee1fda8a19431cb7728f2c5257a96fb361611fd8558eddf295fcfa999a5c8",
+            "mode": "100644"
+          },
+          {
+            "path": "scripts/build-web.mjs",
+            "sha256": "7f7d5c1800351855e6bb062c059ef040e046721ec38e063380e5c765fcee77f0",
+            "mode": "100644"
+          },
+          {
+            "path": "scripts/generate-fixtures.mjs",
+            "sha256": "f33888cfd1591e792bdc3a7083d5dfe9ccbddfca0e206b79d773d8ecd3d37c35",
+            "mode": "100644"
+          },
+          {
+            "path": "src/cli.ts",
+            "sha256": "fa090dbb7a318e8e754ff44e016291808fc7956b14d77932122c71fa9e86a9c3",
+            "mode": "100644"
+          },
+          {
+            "path": "src/core/evidence.ts",
+            "sha256": "3604dc97a4054423af793d32bc3caaff4b5aae7b1ff3724c547678667ff007d9",
+            "mode": "100644"
+          },
+          {
+            "path": "src/core/verify.ts",
+            "sha256": "8e9a9d9e561848b16896e9b87ace03ad9f47a0db9f2a4eb6259d96c7e70312fa",
+            "mode": "100644"
+          },
+          {
+            "path": "src/local/kiro-hook.ts",
+            "sha256": "cd07af1a96bd25a78e8b8285cfb816d6fc16bfd1d93ba09201ca9fe72a7cecbd",
+            "mode": "100644"
+          },
+          {
+            "path": "src/local/receipts.ts",
+            "sha256": "c79cf35b7376011d49abfa84960c7d80d5bb91d5c2de4ccf9ba44cb108df89a5",
+            "mode": "100644"
+          },
+          {
+            "path": "src/local/repository.ts",
+            "sha256": "948e7ff1a08e20b308c5cb2d221e20446beb8131bfbb2ed2eed017f4a6ee3155",
+            "mode": "100644"
+          },
+          {
+            "path": "test/cli.test.mjs",
+            "sha256": "777a32fed01710d54298ad82275f0d1f2837d6682ebfa4f1ca5507deef778472",
+            "mode": "100644"
+          },
+          {
+            "path": "tsconfig.json",
+            "sha256": "752f1c47cd38a074e75b38a20931ccab3951c2e5d534c8975dd6b149a4efa6ef",
+            "mode": "100644"
+          },
+          {
+            "path": "web/app.js",
+            "sha256": "21beb4f0afa2830af1c358c8044beea9b1df4ffd2e1d881f07aa5382853166d5",
+            "mode": "100644"
+          },
+          {
+            "path": "web/fixtures/stale/current-state-manifest.json",
+            "sha256": "15cb5926988153309336fe7fbacaa2f467870bf72adfce4ba6bc6a6b8458bcd8",
+            "mode": "100644"
+          },
+          {
+            "path": "web/fixtures/stale/evidence-bundle.json",
+            "sha256": "49dccdbc6639ba7731b610a8a700dbb1c5e0021b3cfcbed0e92c02630cfd20f6",
+            "mode": "100644"
+          },
+          {
+            "path": "web/fixtures/unscoped/current-state-manifest.json",
+            "sha256": "6d5e610b83ee132366930c5afa60c7080d3a04455e42e5422edea305f54291d8",
+            "mode": "100644"
+          },
+          {
+            "path": "web/fixtures/unscoped/evidence-bundle.json",
+            "sha256": "b58a7eaac5bd9d95f6d49c691957315eaebe6f13c952c6058882ae84250527d0",
+            "mode": "100644"
+          },
+          {
+            "path": "web/fixtures/valid/current-state-manifest.json",
+            "sha256": "367ec53f9893f6a2b0879598233956d11a6caab287e76ccb18552bbf53e4fffb",
+            "mode": "100644"
+          },
+          {
+            "path": "web/fixtures/valid/evidence-bundle.json",
+            "sha256": "49dccdbc6639ba7731b610a8a700dbb1c5e0021b3cfcbed0e92c02630cfd20f6",
+            "mode": "100644"
+          },
+          {
+            "path": "web/fixtures/verification/current-state-manifest.json",
+            "sha256": "6405205e39ddfc3ea65a0377b51c7e03842b10cc498cee744b5ccaacbfe1c2d2",
+            "mode": "100644"
+          },
+          {
+            "path": "web/fixtures/verification/evidence-bundle.json",
+            "sha256": "20ccaa36e24a86db9adc6eb5a2ca2a139271de68ad1712e3464248196492c770",
+            "mode": "100644"
+          },
+          {
+            "path": "web/index.html",
+            "sha256": "8490b10a7bc5b06c69a8da6dc07a17a1c96549d9c18529a685605c9ac215bb24",
+            "mode": "100644"
+          },
+          {
+            "path": "web/styles.css",
+            "sha256": "fa4cd60437fb7807a314f6ed8a695257acf999b3e381d33ae95321b210bb9bee",
+            "mode": "100644"
+          }
+        ],
+        "changed_paths": [
+          ".github/workflows/pages.yml",
+          ".kiro/specs/speccoven-core/design.md",
+          "DECISIONS.md",
+          "PLAN.md",
+          "README.md",
+          "SPIKE_LOG.md",
+          "package.json",
+          "scripts/build-web.mjs",
+          "scripts/generate-fixtures.mjs",
+          "src/cli.ts",
+          "src/local/receipts.ts",
+          "test/cli.test.mjs",
+          "web/app.js",
+          "web/fixtures/stale/current-state-manifest.json",
+          "web/fixtures/stale/evidence-bundle.json",
+          "web/fixtures/unscoped/current-state-manifest.json",
+          "web/fixtures/unscoped/evidence-bundle.json",
+          "web/fixtures/valid/current-state-manifest.json",
+          "web/fixtures/valid/evidence-bundle.json",
+          "web/fixtures/verification/current-state-manifest.json",
+          "web/fixtures/verification/evidence-bundle.json",
+          "web/index.html",
+          "web/styles.css"
+        ],
+        "task_checked": false
+      },
+      "capture_error": null
+    }
+  ]
+}

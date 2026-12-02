@@ -1,32 +1,88 @@
 # SpecCoven
 
-SpecCoven is a **Frankenstein verification chimera** for spec-driven AI coding workflows. It stitches together four distinct deterministic mechanisms onto one shared TypeScript evaluator (`verifyEvidence`) so an AI agent cannot check off `[x]` using stale test results or out-of-scope edits:
+**Catch stale AI test evidence before `[x]` ships.**
 
-1. **Git plumbing forensics (CLI):** Inspects Git index flags (`ls-files -v`), masks recognized task checkboxes across blobs (`cat-file`), hashes watched working-tree bytes with SHA-256, and replays bundles offline via `speccoven replay`.
-2. **Kiro V3 & IDE agent governance (`.kiro/`):** Fail-closed `bin/kiro-hook.js` wrapper for `PreToolUse` and `PostFileSave` hooks, zero-dependency MCP stdio server ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)), EARS specifications, steering rules, and archived dogfood evidence pairs.
-3. **Interactive browser Specimen Lab (Web Workers + Web Crypto):** Live editable virtual repository where tests execute in an isolated ES-module Web Worker, hashes drift live, and Kiro `[x]` gates, scope amendments, and handoff gates run right in the browser.
-4. **Forensic Verifier & live EARS Fuzzer:** Audits CLI exports, five real fixture verdicts, and SpecCoven's own archived receipts with visual Hash DNA diffing and an SVG provenance graph—plus a live seeded property fuzzer running `P1`–`P5` in the browser.
+[![Deploy](https://github.com/pauljones0/speccoven/actions/workflows/pages.yml/badge.svg)](https://pauljones0.github.io/speccoven/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Node >=22](https://img.shields.io/badge/Node-%3E%3D22-339933?logo=node.js&logoColor=white)](package.json)
+[![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
+[![Runtime Deps: 0](https://img.shields.io/badge/runtime_deps-0-brightgreen)](package.json)
+[![LLM Tokens: 0](https://img.shields.io/badge/LLM_tokens-0-blueviolet)](SPIKE_LOG.md)
+[![MCP: 7 tools · 2 resources](https://img.shields.io/badge/MCP-7_tools_%2B_2_resources-orange)](.kiro/settings/mcp.json)
 
-Try the [Chimera Lab & Forensic Verifier](https://pauljones0.github.io/speccoven/). See the [live stale-evidence transcript](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike), the [Kiro spec](.kiro/specs/speccoven-core/requirements.md), and the [release plan](PLAN.md).
+[**Try Live Chimera Lab →**](https://pauljones0.github.io/speccoven/) · [30-Second Try-It](#30-second-try-it) · [Chimera Architecture](#architecture) · [Kiro EARS Spec](.kiro/specs/speccoven-core/requirements.md) · [SPIKE_LOG](SPIKE_LOG.md)
 
-### Live Chimera Lab & Forensic Verifier
+An AI coding agent can run tests, tweak one line of auth or pricing code afterward, and check off `[x]` using a passing run from the *old* bytes. **SpecCoven** is a **Frankenstein verification chimera** built for Kiroween 2026 that stitches four deterministic limbs onto one zero-LLM TypeScript evaluator (`verifyEvidence` + `seal.ts`) so stale passes, shell bypasses, and out-of-scope edits fail closed before completion or handoff.
 
-| Live Specimen Lab (`STALE_EVIDENCE` + Kiro gate block) | Forensic Verifier (5 CLI fixtures, dogfood archive, Hash DNA diff) |
-| --- | --- |
-| ![SpecCoven Live Specimen Lab showing STALE_EVIDENCE, inline source diff, and blocked Kiro hook](docs/images/chimera-lab.png) | ![SpecCoven Forensic Verifier showing STALE_EVIDENCE, provenance timeline, and SHA-256 DNA comparison](docs/images/forensic-verifier.png) |
+<p align="center">
+  <a href="https://pauljones0.github.io/speccoven/">
+    <img src="docs/images/chimera-lab.png" alt="SpecCoven Live Specimen Lab catching STALE_EVIDENCE on a 1-line RBAC edit in src/auth.js and blocking Kiro PreToolUse at exit 2">
+  </a>
+</p>
 
-## Use the CLI
+<details>
+<summary>Inspect Tab 2 screenshot: Forensic Verifier (5 CLI fixtures, 14 dogfood pairs, SVG seals, SHA-256 DNA strips)</summary>
 
-Build and test with Node.js 22 or newer and Git.
+![SpecCoven Forensic Verifier showing STALE_EVIDENCE, Provenance Timeline, and Download Seal / #proof controls](docs/images/forensic-verifier.png)
+
+</details>
+
+---
+
+## Verified Metrics
+
+| Metric | Measured Result | Source |
+| --- | --- | --- |
+| **Test suite** | **27 / 27 passing** (`22` CLI / Hook / MCP / Seal tests + `5` EARS properties) | [`test/cli.test.mjs`](test/cli.test.mjs), [`properties.test.mjs`](.kiro/specs/speccoven-core/properties.test.mjs) |
+| **Property-based fuzzing** | **5,000** Node `fast-check` runs (`P1`–`P5`) + **1,250–5,000** browser runs (**96.20 ms** eval / **112.40 ms** wall for 1,250 cases) | [`properties.test.mjs`](.kiro/specs/speccoven-core/properties.test.mjs), [`web/pbt.js`](web/pbt.js) |
+| **Evaluator latency** | **0.00985 ms** median / **0.40 ms** max core (`n=5,000`); **33.71 ms** CLI p50 | [`SPIKE_LOG.md`](SPIKE_LOG.md#measured-runtime) |
+| **Footprint** | **0** runtime npm deps, **0** LLM tokens, **0** verifier network calls | [`package.json`](package.json) |
+| **Kiro surface** | **8** EARS reqs, **2** steering files, **2** hooks (file + shell bypass guard), **7** MCP tools + **2** resources, **14** dogfood pairs | [`.kiro/`](.kiro/) |
+| **Portable proof** | **5** CLI fixtures + self-verifying `.svg` seals (`~12.3 KB`) + deflate-raw `#proof=` URLs (`~1.06 KB`) | [`src/core/seal.ts`](src/core/seal.ts) |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  L1["Limb 1: Git Plumbing CLI<br/>(8 cmds · ls-files -v · cat-file)"]
+  L2["Limb 2: Kiro Hooks + MCP<br/>(PreToolUse file/bash + 7-tool stdio)"]
+  L3["Limb 3: Web Worker Lab<br/>(Auth Guard / Pricing / Web Crypto)"]
+  L4["Limb 4: Forensic Seals & Fuzzer<br/>(.svg metadata · #proof · P1-P5)"]
+  CORE["verifyEvidence() &amp; seal.ts<br/>Pure TypeScript Core (0 LLM · 0 deps)"]
+  OUT["5 Verdicts · SHA-256 Diff · Gate exit 2 · Handoff"]
+
+  L1 -->|"bundle + manifest JSON / .svg"| CORE
+  L2 -->|"in-process gate + NDJSON stdio"| CORE
+  L3 -->|"Web Crypto SHA-256 + Worker"| CORE
+  L4 -->|"1,250-5,000 seeded EARS cases"| CORE
+  CORE --> OUT
+```
+
+**Trust boundary:** In **02 · Forensic Verifier**, the browser strictly recomputes freshness and scope from the supplied JSON / `.svg` seal / `#proof=` inputs without executing tests or reading any local repository. In **01 · Live Specimen Lab**, virtual test suites (`src/auth.js`, `src/pricing.js`, `src/greet.js`) run inside an isolated ES-module Web Worker under strict CSP (`script-src 'self' blob:; worker-src 'self' blob:; style-src 'self'`).
+
+---
+
+## 30-Second Try-It
+
+**Option A — Zero install in your browser:** Open [**pauljones0.github.io/speccoven**](https://pauljones0.github.io/speccoven/) and click **`▶ Play Stale-Evidence Demo`** on the default **Auth Guard (`src/auth.js`)** specimen: watch a 1-line `&&` → `||` edit trigger `STALE_EVIDENCE`, slam Kiro's `PreToolUse` gate at `exit 2`, and fail a forced Web Worker rerun (`ERR: SECURITY: viewer granted billing delete`).
+
+**Option B — Replay a shipped CLI fixture offline in Node (>= 22):**
 
 ```sh
 npm ci
 npm test
+node bin/speccoven.js replay \
+  --bundle web/fixtures/stale/evidence-bundle.json \
+  --manifest web/fixtures/stale/current-state-manifest.json
 ```
 
-Use `bin/speccoven.js` from the source checkout, or install the `npm pack` tarball to get `speccoven` on your path. Run the CLI from inside the Git repository you want to verify.
+---
 
-Add numbered tasks (for example `- [ ] 1. T-01 Implement the greeting`) to `.kiro/specs/<spec>/tasks.md`, then generate `task-policy.json` automatically with `speccoven init` (or author it directly):
+## Use the CLI & Self-Verifying Seals
+
+Run SpecCoven inside a Git repository with Node.js >= 22 and Git (or run `speccoven replay` anywhere offline, even across symlinked directories):
 
 ```sh
 speccoven init --spec my-feature --cmd "npm test" --scope "src/,test/,package.json"
@@ -34,39 +90,46 @@ speccoven run --task T-01 --cmd "npm test"
 speccoven verify --task T-01
 speccoven amend --task T-01 --path "notes.txt" --by "Owner" --reason "Include design notes"
 speccoven snapshot --task T-01
-speccoven replay --bundle evidence-bundle.json --manifest current-state-manifest.json
-```
-
-Use `run` with a trusted local command that exactly matches the policy. Check output goes to stderr. The JSON result and receipt path go to stdout. The bundle records each attempt and its before/after observations under `.speccoven/out/T-01/evidence-bundle.json`. Leave `.speccoven/out/` untracked and keep the entire `.kiro/` directory in Git.
-
-`verify` exits `0` for `VALID` and `VERIFICATION_ONLY_PASS`, `1` for `STALE_EVIDENCE`, `MISSING_EVIDENCE`, or `UNSCOPED_EDIT`, and `2` for invalid inputs. A fresh check can pass for code already present at the task base. A verification task with fresh checks and zero task edits returns `VERIFICATION_ONLY_PASS`.
-
-`snapshot` exports the current Git and working-tree observation to `.speccoven/out/T-01/current-state-manifest.json`. Open that file and `evidence-bundle.json` in the **Forensic Verifier** tab (or verify both anywhere offline with `speccoven replay --bundle ... --manifest ...`). The Forensic Verifier recomputes freshness and scope from the two supplied files; it does not rerun tests or inspect an unseen local repository. The **Live Specimen Lab** tab executes only the editable virtual repository inside an isolated browser Web Worker for interactive demonstration.
-
-Scope auditing covers Git-reported committed, staged, unstaged, and nonignored untracked edits. The CLI hashes the exact bytes of watched regular files and rejects unsupported watched files, unresolved index conflicts, and Git index flags that can hide edits. The command and Git observations describe the sampled state. Evaluating whether a natural-language requirement is satisfied takes independent review.
-
-The task owner can extend scope by appending an `approved_scope_amendments` entry with `amendment_id`, `paths`, `approved_by`, `approved_at` in UTC, and `reason`. Earlier entries and receipts remain available for audit. A commit changes HEAD and calls for fresh check evidence.
-
-## Kiro workflow
-
-Build with `npm test`, then open the trusted checkout in Kiro CLI V3 or Kiro IDE. The [completion hook](.kiro/hooks/speccoven.json) checks a proposed `[x]` change to a managed task through Kiro's file tools. The save hook writes `.speccoven/out/last-save-report.json` with the saved path and any drift or scope findings. [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json) registers SpecCoven's stdio MCP server (`bin/speccoven-mcp.js`) exposing `speccoven_list_tasks`, `speccoven_verify`, `speccoven_snapshot`, `speccoven_handoff`, `speccoven_replay`, and `speccoven_last_save_report`. [Steering](.kiro/steering/epistemic-rules.md) tells Kiro to inspect the matching report. The CLI and handoff also verify changes made through the shell or another editor.
-
-```sh
+speccoven seal --task T-01
 speccoven handoff --from T-01 --to T-02
+speccoven replay --seal .speccoven/out/T-01/forensic-seal.svg
 ```
 
-A `VALID` source verdict emits a brief with the target task, source commit, and evidence path. Other verdicts return the source verification result and exit nonzero. The brief is data a reviewer can pass to the next task.
+| Verdict | CLI `verify` Exit | Condition |
+| --- | :---: | --- |
+| `VALID` | `0` | All required checks are fresh (`after === before`), HEAD & watched SHA-256 match, scope clean. |
+| `VERIFICATION_ONLY_PASS` | `0` | Fresh passing check(s) on a `verification` task with zero task edits (`changed_paths: []`). |
+| `STALE_EVIDENCE` | `1` | HEAD or watched file bytes drifted after the latest passing run. |
+| `MISSING_EVIDENCE` | `1` | No check run exists, latest run exited nonzero/timed out, or watched files changed mid-run (`UNSTABLE`). |
+| `UNSCOPED_EDIT` | `1` | Committed, staged, unstaged, or untracked edit falls outside `declared_scope` and `approved_scope_amendments`. |
+| `INVALID_INPUT` | `2` | Malformed artifact, duplicate paths/checkboxes, hidden Git index flags (`assume-unchanged`/`skip-worktree`), or symlinked file. |
 
-The [four fast-check properties](.kiro/specs/speccoven-core/properties.test.mjs) link directly to the EARS criteria for stale evidence, verification-only tasks, fresh reruns, and scope amendments. `npm run test:properties` runs them independently. The [Kiro acceptance transcript](SPIKE_LOG.md#2026-11-28--phase-2-kiro-integration) records an actual agent save, a refused checkbox edit, and a successful edit after recapturing evidence. SpecCoven's [own task receipts and manifests](.kiro/specs/speccoven-core/evidence/phase-2/) record the archived point of verification.
+Scope auditing covers committed, staged, unstaged, and nonignored untracked changes relative to `git_base_commit`, stripping only recognized `- [ ] N. T-XX` markers across blobs (`git cat-file`) so toggling `[x]` never stales a run while editing spec text is caught. **Evidenced bytes match a passing check**; judging semantic requirement satisfaction remains the reviewer's job.
 
-## Build the static app
+---
 
-```sh
-npm ci
-npm run build:web
-python3 -m http.server 8765 --bind 127.0.0.1 --directory .speccoven/out/site
-```
+## Kiro Hooks, Steering & MCP Server
 
-Open `http://localhost:8765/`. The build copies the same compiled verifier modules used by the CLI into the static output. `npm run fixtures` regenerates the four example pairs from actual check runs and snapshots in a disposable Git repository. GitHub Pages publishes the static output after `npm test` passes.
+Open this built checkout (`npm test`) in Kiro CLI V3 or Kiro IDE:
 
-Built for the Kiroween 2026 Frankenstein category. Released under the [MIT License](LICENSE).
+- **Fail-closed `PreToolUse` gate ([`.kiro/hooks/speccoven.json`](.kiro/hooks/speccoven.json), [`bin/kiro-hook.js`](bin/kiro-hook.js)):** Verifies `[x]` transitions on `.kiro/specs/*/tasks.md` across CLI (`str_replace`, `fs_write`, `fs_append`) and IDE (`edit_file`, `write_file`) tools **in-process**, plus blocks shell tampering (`execute_bash`, `bash`, `shell`) such as `sed -i` or output redirection against managed task lists or `.speccoven/out/`. Exits `2` if `dist/` is missing.
+- **`PostFileSave` drift report & Steering:** Writes `.speccoven/out/last-save-report.json` with drift/scope findings paired with [`epistemic-rules.md`](.kiro/steering/epistemic-rules.md) (`always`) and [`security-and-csp.md`](.kiro/steering/security-and-csp.md) (`fileMatch: "web/**"`).
+- **Zero-dep NDJSON stdio MCP server ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json), [`src/mcp.ts`](src/mcp.ts)):** Exposes 7 tools (`speccoven_list_tasks`, `speccoven_verify`, `speccoven_snapshot`, `speccoven_amend`, `speccoven_handoff`, `speccoven_replay` [JSON pair or `.svg` seal], `speccoven_last_save_report`) and 2 MCP resources (`speccoven://tasks`, `speccoven://last-save-report`).
+- **Dogfood & Properties:** Run `npm run test:properties` for the 5 `fast-check` properties (`5,000` cases). Browse all 14 archived self-verification pairs across Phases 2, 3, 4, and 5 in [`.kiro/specs/speccoven-core/evidence/`](.kiro/specs/speccoven-core/evidence/) or load them in the live **Forensic Verifier → Dogfood** tab.
+
+---
+
+## Challenges & Learnings
+
+1. **Headless Kiro swallowed `PostFileSave` stdout:** Two live Kiro CLI 3.7.1 runs dropped save-hook output entirely (`SPIKE_LOG.md`). Writing diagnostics to `.speccoven/out/last-save-report.json` + exposing them via steering and MCP turned hidden state into inspectable tool output.
+2. **Closing shell bypasses & stealth Git flags:** `git status` alone ignores `--assume-unchanged` / `--skip-worktree`, and editing hooks don't cover bash `sed`. Checking `git ls-files -v -z` (`flag !== 'H'`) and adding shell matchers to `PreToolUse` closed both avenues fail-closed.
+3. **Sub-200ms browser PBT + TransformStream deadlock:** Per-trial Web Crypto hashing stalled 1,250 trials, and piping `CompressionStream('deflate-raw')` synchronously deadlocked backpressure. Pre-hashing a mutation corpus and using `new Response(new Blob([bytes]).stream().pipeThrough(...))` resolved both cleanly (`96.20 ms` eval).
+
+---
+
+## What's Next & Static Build
+
+- CI / OIDC-signed verification seals (Sigstore / GitHub Actions attestation) + `CODEOWNERS`-enforced test & policy review + npm package publication.
+- Build the static site locally with `npm run build:web` (`npm run fixtures` regenerates all **five** example pairs into `web/fixtures/`), then serve `.speccoven/out/site`.
+
+Built for the **Kiroween 2026 Frankenstein** category. Released under the [MIT License](LICENSE).

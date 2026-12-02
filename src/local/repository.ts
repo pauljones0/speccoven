@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import {
   compareText,
   effectiveScope,
@@ -68,6 +68,24 @@ export function readOptionalFile(path: string): { bytes: Buffer; mode: '100644' 
   if (!stats.isFile()) throw new EvidenceInputError(`Expected a regular file at ${JSON.stringify(path)}`);
   requirePlainPath(path);
   return { bytes: readFileSync(path), mode: stats.mode & 0o100 ? '100755' : '100644' };
+}
+
+/**
+ * Read a standalone file outside repository-root confinement (e.g. `speccoven replay`),
+ * rejecting symlinks at the target file while permitting symlinked parent directories such as `/tmp`.
+ */
+export function readStandaloneFile(filePath: string): { bytes: Buffer; mode: '100644' | '100755' } | undefined {
+  const resolved = resolve(filePath);
+  const stats = lstatSync(resolved, { throwIfNoEntry: false });
+  if (!stats) return undefined;
+  if (stats.isSymbolicLink()) throw new EvidenceInputError(`Symbolic links are unsupported for ${JSON.stringify(filePath)}`);
+  if (!stats.isFile()) throw new EvidenceInputError(`Expected a regular file at ${JSON.stringify(filePath)}`);
+  const realParent = realpathSync(dirname(resolved));
+  const canonicalTarget = join(realParent, basename(resolved));
+  if (realpathSync(resolved) !== canonicalTarget) {
+    throw new EvidenceInputError(`Symbolic links are unsupported for ${JSON.stringify(filePath)}`);
+  }
+  return { bytes: readFileSync(canonicalTarget), mode: stats.mode & 0o100 ? '100755' : '100644' };
 }
 
 export function readJson(bytes: Buffer, label: string): unknown {
