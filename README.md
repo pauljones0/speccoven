@@ -3,7 +3,7 @@
 SpecCoven is a **Frankenstein verification chimera** for spec-driven AI coding workflows. It stitches together four distinct deterministic mechanisms onto one shared TypeScript evaluator (`verifyEvidence`) so an AI agent cannot check off `[x]` using stale test results or out-of-scope edits:
 
 1. **Git plumbing forensics (CLI):** Inspects Git index flags (`ls-files -v`), masks recognized task checkboxes across blobs (`cat-file`), hashes watched working-tree bytes with SHA-256, and replays bundles offline via `speccoven replay`.
-2. **Kiro V3 & IDE agent governance (`.kiro/`):** Fail-closed `bin/kiro-hook.js` wrapper for `PreToolUse` and `PostFileSave` hooks, EARS specifications, steering rules, and archived dogfood evidence pairs.
+2. **Kiro V3 & IDE agent governance (`.kiro/`):** Fail-closed `bin/kiro-hook.js` wrapper for `PreToolUse` and `PostFileSave` hooks, zero-dependency MCP stdio server ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)), EARS specifications, steering rules, and archived dogfood evidence pairs.
 3. **Interactive browser Specimen Lab (Web Workers + Web Crypto):** Live editable virtual repository where tests execute in an isolated ES-module Web Worker, hashes drift live, and Kiro `[x]` gates, scope amendments, and handoff gates run right in the browser.
 4. **Forensic Verifier & live EARS Fuzzer:** Audits CLI exports, five real fixture verdicts, and SpecCoven's own archived receipts with visual Hash DNA diffing and an SVG provenance graph—plus a live seeded property fuzzer running `P1`–`P5` in the browser.
 
@@ -26,27 +26,13 @@ npm test
 
 Use `bin/speccoven.js` from the source checkout, or install the `npm pack` tarball to get `speccoven` on your path. Run the CLI from inside the Git repository you want to verify.
 
-Add a numbered entry such as `- [ ] 1. T-01 Implement the greeting` to `.kiro/specs/<spec>/tasks.md`. Declare the task in `task-policy.json` in the same directory. Replace `FULL_GIT_COMMIT_ID` with the full base commit selected before starting the task. A scope entry ending in `/` covers a directory. Other entries match exact paths.
-
-```json
-{
-  "schema_version": 1,
-  "tasks": [
-    {
-      "task_id": "T-01",
-      "task_type": "code",
-      "git_base_commit": "FULL_GIT_COMMIT_ID",
-      "declared_scope": ["src/", "test/", "package.json"],
-      "approved_scope_amendments": [],
-      "required_checks": [{ "check_id": "test", "command": "npm test" }]
-    }
-  ]
-}
-```
+Add numbered tasks (for example `- [ ] 1. T-01 Implement the greeting`) to `.kiro/specs/<spec>/tasks.md`, then generate `task-policy.json` automatically with `speccoven init` (or author it directly):
 
 ```sh
+speccoven init --spec my-feature --cmd "npm test" --scope "src/,test/,package.json"
 speccoven run --task T-01 --cmd "npm test"
 speccoven verify --task T-01
+speccoven amend --task T-01 --path "notes.txt" --by "Owner" --reason "Include design notes"
 speccoven snapshot --task T-01
 speccoven replay --bundle evidence-bundle.json --manifest current-state-manifest.json
 ```
@@ -63,7 +49,7 @@ The task owner can extend scope by appending an `approved_scope_amendments` entr
 
 ## Kiro workflow
 
-Build with `npm test`, then open the trusted checkout in Kiro CLI V3. The [completion hook](.kiro/hooks/speccoven.json) checks a proposed `[x]` change to a managed task through Kiro's file tools. The save hook writes `.speccoven/out/last-save-report.json` with the saved path and any drift or scope findings. [Steering](.kiro/steering/epistemic-rules.md) tells Kiro to read the matching report. The CLI and handoff also verify changes made through the shell or another editor.
+Build with `npm test`, then open the trusted checkout in Kiro CLI V3 or Kiro IDE. The [completion hook](.kiro/hooks/speccoven.json) checks a proposed `[x]` change to a managed task through Kiro's file tools. The save hook writes `.speccoven/out/last-save-report.json` with the saved path and any drift or scope findings. [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json) registers SpecCoven's stdio MCP server (`bin/speccoven-mcp.js`) exposing `speccoven_list_tasks`, `speccoven_verify`, `speccoven_snapshot`, `speccoven_handoff`, `speccoven_replay`, and `speccoven_last_save_report`. [Steering](.kiro/steering/epistemic-rules.md) tells Kiro to inspect the matching report. The CLI and handoff also verify changes made through the shell or another editor.
 
 ```sh
 speccoven handoff --from T-01 --to T-02

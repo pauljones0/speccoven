@@ -497,6 +497,82 @@
           "command": "npm test"
         }
       ]
+    },
+    {
+      "task_id": "T-17",
+      "task_type": "code",
+      "git_base_commit": "9b35f5202246e2f443edfc0817b021df07dc73e3",
+      "declared_scope": [
+        "src/",
+        "test/",
+        "bin/",
+        "scripts/",
+        "web/",
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        ".github/workflows/pages.yml",
+        ".kiro/hooks/",
+        ".kiro/settings/",
+        ".kiro/steering/",
+        ".kiro/specs/speccoven-core/properties.test.mjs",
+        ".kiro/specs/speccoven-core/requirements.md",
+        ".kiro/specs/speccoven-core/design.md",
+        ".kiro/specs/speccoven-core/tasks.md",
+        ".kiro/specs/speccoven-core/evidence/",
+        "PLAN.md",
+        "DECISIONS.md",
+        "README.md",
+        "SPIKE_LOG.md",
+        "SUBMISSION_CHECKLIST.md",
+        "DEVPOST_DRAFT.md",
+        "DEMO_WALKTHROUGH.md"
+      ],
+      "approved_scope_amendments": [],
+      "required_checks": [
+        {
+          "check_id": "test",
+          "command": "npm test"
+        }
+      ]
+    },
+    {
+      "task_id": "T-18",
+      "task_type": "verification",
+      "git_base_commit": "9b35f5202246e2f443edfc0817b021df07dc73e3",
+      "declared_scope": [
+        "src/",
+        "test/",
+        "bin/",
+        "scripts/",
+        "web/",
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        ".github/workflows/pages.yml",
+        ".kiro/hooks/",
+        ".kiro/settings/",
+        ".kiro/steering/",
+        ".kiro/specs/speccoven-core/properties.test.mjs",
+        ".kiro/specs/speccoven-core/requirements.md",
+        ".kiro/specs/speccoven-core/design.md",
+        ".kiro/specs/speccoven-core/tasks.md",
+        ".kiro/specs/speccoven-core/evidence/",
+        "PLAN.md",
+        "DECISIONS.md",
+        "README.md",
+        "SPIKE_LOG.md",
+        "SUBMISSION_CHECKLIST.md",
+        "DEVPOST_DRAFT.md",
+        "DEMO_WALKTHROUGH.md"
+      ],
+      "approved_scope_amendments": [],
+      "required_checks": [
+        {
+          "check_id": "test",
+          "command": "npm test"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "speccoven": {
+      "command": "node",
+      "args": ["bin/speccoven-mcp.js"],
+      "disabled": false,
+      "autoApprove": [
+        "speccoven_list_tasks",
+        "speccoven_verify",
+        "speccoven_replay",
+        "speccoven_last_save_report"
+      ]
+    }
+  }
+}

@@ -44,6 +44,8 @@ The Kiro `PreToolUse` hook invokes `node bin/kiro-hook.js`, which fails closed w
 
 The local `handoff --from T-01 --to T-02` command emits a brief only for a source verdict of `VALID`. Its brief contains the task IDs, source commit, evidence location, and target task list. See the [Kiro live acceptance transcript](../../../SPIKE_LOG.md#2026-11-28--phase-2-kiro-integration).
 
+To streamline onboarding and agent inspection, `speccoven init` scaffolds `task-policy.json` from `tasks.md` and `HEAD`, and `speccoven amend` appends sequential `ScopeAmendment` entries atomically without altering receipts. The zero-dependency NDJSON stdio MCP server (`bin/speccoven-mcp.js`, configured in `.kiro/settings/mcp.json`) shares `src/local/actions.ts` with the CLI so Kiro can call `speccoven_list_tasks`, `speccoven_verify`, `speccoven_snapshot`, `speccoven_handoff`, `speccoven_replay`, and `speccoven_last_save_report` as native tools.
+
 Dogfood by gathering receipts for managed tasks on SpecCoven itself and verifying the checkbox transition. Keep the CLI-generated receipt and matching manifest as a paired capture. Document which commit they describe, since a later commit that archives them changes HEAD.
 
 ## Browser verification contract

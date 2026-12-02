@@ -1,13 +1,16 @@
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { assertCompatibleTask, EvidenceInputError, parseEvidenceBundle, parseManifest, taskIdPattern } from './core/evidence.js';
+import { assertCompatibleTask, EvidenceInputError, parseEvidenceBundle, taskIdPattern } from './core/evidence.js';
 import type { CheckRun, Observation, RequiredCheck, TaskBinding } from './core/evidence.js';
-import { compareObservations, hasDrift, isPassingVerdict, verifyEvidence } from './core/verify.js';
-import { assertNoActiveRun, manifestPath, readReceipt, receiptPath, withRunLock, writeManifest, writeReceipt } from './local/receipts.js';
-import { captureManifest, readJson, readOptionalFile, readTaskBinding, repositoryRoot, takeObservation } from './local/repository.js';
+import { compareObservations, hasDrift, isPassingVerdict } from './core/verify.js';
+import { buildHandoff, replayFiles, snapshotTask, verifyTask } from './local/actions.js';
+import { amendTaskScope, initSpecPolicy } from './local/policy.js';
+import { readReceipt, receiptPath, withRunLock, writeReceipt } from './local/receipts.js';
+import { readTaskBinding, repositoryRoot, takeObservation } from './local/repository.js';
 
 const usage = `Usage
+  speccoven init --spec <name> [--cmd "npm test"] [--scope "src/,test/,package.json"] [--base HEAD] [--force]
+  speccoven amend --task T-01 --path "notes.txt" --by "Owner" --reason "Why"
   speccoven run --task T-01 --cmd "npm test"
   speccoven verify --task T-01
   speccoven snapshot --task T-01
@@ -20,6 +23,12 @@ function printJson(value: object): void {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function splitCsv(value: string, flag: string): string[] {
+  const items = value.split(',').map((item) => item.trim()).filter(Boolean);
+  if (!items.length) throw new EvidenceInputError(`${flag} must specify at least one path`);
+  return items;
 }
 
 function recordCheck(root: string, binding: TaskBinding, check: RequiredCheck): number {
@@ -64,54 +73,15 @@ function recordCheck(root: string, binding: TaskBinding, check: RequiredCheck): 
   });
 }
 
-function verifyTask(root: string, taskId: string) {
-  assertNoActiveRun(root, taskId);
-  const manifest = captureManifest(root, taskId);
-  const result = verifyEvidence(readReceipt(root, taskId), manifest);
-  assertNoActiveRun(root, taskId);
-  return { result, commit: manifest.commit_sha };
-}
-
-function handoff(root: string, from: string, to: string): number {
-  const { result, commit } = verifyTask(root, from);
-  if (result.verdict !== 'VALID') {
-    printJson(result);
-    return 1;
-  }
-  const target = readTaskBinding(root, to);
-  printJson({
-    verdict: result.verdict,
-    handoff: {
-      from_task_id: from,
-      to_task_id: to,
-      source_commit_sha: commit,
-      evidence_bundle: receiptPath(from),
-      target_tasks_file: target.tasks_file,
-    },
-  });
-  return 0;
-}
-
-function replay(bundleFile: string, manifestFile: string): number {
-  const bundleObserved = readOptionalFile(resolve(process.cwd(), bundleFile));
-  if (!bundleObserved) throw new EvidenceInputError(`Evidence bundle ${JSON.stringify(bundleFile)} is missing`);
-  const manifestObserved = readOptionalFile(resolve(process.cwd(), manifestFile));
-  if (!manifestObserved) throw new EvidenceInputError(`Current-state manifest ${JSON.stringify(manifestFile)} is missing`);
-  const bundle = readJson(bundleObserved.bytes, bundleFile);
-  const manifest = readJson(manifestObserved.bytes, manifestFile);
-  const result = verifyEvidence(bundle, manifest);
-  printJson(result);
-  return isPassingVerdict(result.verdict) ? 0 : 1;
-}
-
 function main(argv: string[]): number {
   const [action, ...args] = argv;
   if (action === '--help' || action === '-h' || (args.length === 1 && args[0] === '--help')) {
     console.log(usage);
     return 0;
   }
-  if (action !== 'run' && action !== 'verify' && action !== 'snapshot' && action !== 'handoff' && action !== 'replay') {
-    throw new EvidenceInputError('Use speccoven run, verify, snapshot, handoff, or replay. See --help.');
+  const actions = ['init', 'amend', 'run', 'verify', 'snapshot', 'handoff', 'replay'] as const;
+  if (!actions.includes(action as (typeof actions)[number])) {
+    throw new EvidenceInputError('Use speccoven init, amend, run, verify, snapshot, handoff, or replay. See --help.');
   }
   const { values, tokens } = parseArgs({
     args,
@@ -122,32 +92,85 @@ function main(argv: string[]): number {
       to: { type: 'string' },
       bundle: { type: 'string' },
       manifest: { type: 'string' },
+      spec: { type: 'string' },
+      scope: { type: 'string' },
+      base: { type: 'string' },
+      force: { type: 'boolean' },
+      path: { type: 'string' },
+      by: { type: 'string' },
+      reason: { type: 'string' },
     },
     tokens: true,
   });
   const names = tokens.flatMap((token) => token.kind === 'option' ? [token.name] : []);
   if (names.length !== new Set(names).size) throw new EvidenceInputError('Each option can be supplied only once');
-  const allowed = action === 'handoff' ? ['from', 'to'] : action === 'replay' ? ['bundle', 'manifest'] : action === 'run' ? ['task', 'cmd'] : ['task'];
+
+  const allowedByAction: Record<(typeof actions)[number], string[]> = {
+    init: ['spec', 'cmd', 'scope', 'base', 'force'],
+    amend: ['task', 'path', 'by', 'reason'],
+    run: ['task', 'cmd'],
+    verify: ['task'],
+    snapshot: ['task'],
+    handoff: ['from', 'to'],
+    replay: ['bundle', 'manifest'],
+  };
+  const allowed = allowedByAction[action as (typeof actions)[number]];
   const unexpected = names.find((name) => !allowed.includes(name));
   if (unexpected) throw new EvidenceInputError(`${action} does not accept --${unexpected}`);
+
   if (action === 'replay') {
     const { bundle, manifest } = values;
     if (!bundle || !manifest) {
       throw new EvidenceInputError('replay requires --bundle <file> and --manifest <file>');
     }
-    return replay(bundle, manifest);
+    const { result, passing } = replayFiles(process.cwd(), bundle, manifest);
+    printJson(result);
+    return passing ? 0 : 1;
   }
+
+  const root = repositoryRoot(process.cwd());
+
+  if (action === 'init') {
+    if (!values.spec) throw new EvidenceInputError('init requires --spec <name>');
+    const scope = values.scope !== undefined ? splitCsv(values.scope, '--scope') : ['src/', 'test/', 'package.json'];
+    const result = initSpecPolicy(root, {
+      spec: values.spec,
+      cmd: values.cmd ?? 'npm test',
+      scope,
+      baseRef: values.base ?? 'HEAD',
+      force: Boolean(values.force),
+    });
+    printJson(result);
+    return 0;
+  }
+
+  if (action === 'amend') {
+    if (!values.task || !values.path || !values.by || !values.reason) {
+      throw new EvidenceInputError('amend requires --task, --path, --by, and --reason');
+    }
+    const result = amendTaskScope(root, {
+      taskId: values.task,
+      paths: splitCsv(values.path, '--path'),
+      approvedBy: values.by,
+      reason: values.reason,
+    });
+    printJson(result);
+    return 0;
+  }
+
   if (action === 'handoff') {
     const { from, to } = values;
     if (!from || !to || !taskIdPattern.test(from) || !taskIdPattern.test(to) || from === to) {
       throw new EvidenceInputError('handoff requires two distinct task IDs, such as --from T-01 --to T-02');
     }
-    return handoff(repositoryRoot(process.cwd()), from, to);
+    const outcome = buildHandoff(root, from, to);
+    printJson(outcome.payload);
+    return outcome.allowed ? 0 : 1;
   }
+
   const taskId = values.task;
   if (!taskId || !taskIdPattern.test(taskId)) throw new EvidenceInputError('--task must identify a task such as T-01');
   if (action === 'run' && !values.cmd) throw new EvidenceInputError('run requires --cmd with the exact declared command');
-  const root = repositoryRoot(process.cwd());
 
   if (action === 'run') {
     const binding = readTaskBinding(root, taskId);
@@ -156,11 +179,8 @@ function main(argv: string[]): number {
     return recordCheck(root, binding, check);
   }
   if (action === 'snapshot') {
-    assertNoActiveRun(root, taskId);
-    const manifest = parseManifest(captureManifest(root, taskId));
-    assertNoActiveRun(root, taskId);
-    writeManifest(root, manifest);
-    printJson({ task_id: taskId, current_state_manifest: manifestPath(taskId) });
+    const exported = snapshotTask(root, taskId);
+    printJson({ task_id: exported.task_id, current_state_manifest: exported.current_state_manifest });
     return 0;
   }
   const { result } = verifyTask(root, taskId);

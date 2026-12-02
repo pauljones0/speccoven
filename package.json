@@ -5,7 +5,8 @@
   "description": "Deterministic completion evidence for spec-driven coding workflows",
   "type": "module",
   "bin": {
-    "speccoven": "bin/speccoven.js"
+    "speccoven": "bin/speccoven.js",
+    "speccoven-mcp": "bin/speccoven-mcp.js"
   },
   "files": [
     "bin",

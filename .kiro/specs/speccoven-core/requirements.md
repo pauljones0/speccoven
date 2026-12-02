@@ -67,3 +67,11 @@ SpecCoven gives spec-driven coding teams a way to check whether the evidence for
 3. WHEN a user runs checks in the browser Specimen Lab, THE System SHALL execute the editable test file in an isolated ES-module Web Worker, hash before/after virtual files via Web Crypto SHA-256, and let the user trigger the Kiro `[x]` gate, append scope amendments, and gate handoff `T-01 -> T-02`.
 4. WHEN a user opens the Forensic Verifier, THE System SHALL support all five CLI fixture verdicts (including `missing`), SpecCoven's archived dogfood pairs, drag-and-drop or pasted JSON inputs, declared scope and amendment display, visual SHA-256 DNA diffing, and an SVG provenance timeline.
 5. WHEN a user runs the Invariant Fuzzer tab, THE System SHALL run seeded EARS-linked properties (`P1`–`P5`) directly in the browser using Web Crypto SHA-256 and `verifyEvidence()`.
+
+## Requirement 8 — Ergonomic policy initialization, amendments, and Kiro MCP tools
+
+**User story.** As a developer adopting SpecCoven in Kiro, I want commands to scaffold policies and append scope approvals cleanly, plus native MCP tools so Kiro can inspect receipts directly.
+
+1. WHEN a user runs `speccoven init --spec <name>`, THE System SHALL discover numbered `T-XX` tasks and `task_type` hints from `.kiro/specs/<spec>/tasks.md`, resolve `--base` to a commit ID, and atomically write `.kiro/specs/<spec>/task-policy.json` without overwriting an existing policy unless `--force` is passed.
+2. WHEN a user runs `speccoven amend --task T-01 --path ... --by ... --reason ...`, THE System SHALL append a sequential `approved_scope_amendments` record (`A-01`, `A-02`, ...) with a UTC timestamp without altering `declared_scope` or existing receipts.
+3. WHEN Kiro launches `bin/speccoven-mcp.js` via `.kiro/settings/mcp.json`, THE System SHALL speak newline-delimited JSON-RPC 2.0 over stdio and expose `speccoven_list_tasks`, `speccoven_verify`, `speccoven_snapshot`, `speccoven_handoff`, `speccoven_replay`, and `speccoven_last_save_report` with zero runtime dependencies.

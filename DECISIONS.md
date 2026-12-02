@@ -26,7 +26,7 @@ Use native browser modules and copy the CLI's compiled evidence and verification
 
 Stitch four disparate deterministic mechanisms onto the shared `verifyEvidence()` core:
 1. **Git plumbing forensics (CLI):** `ls-files -v` index-flag checks, `cat-file` blob checkbox masking, `run`/`verify`/`snapshot`/`handoff`, and bidirectional `speccoven replay --bundle --manifest`.
-2. **AI agent governance (Kiro hooks):** Fail-closed `bin/kiro-hook.js` wrapper supporting both Kiro CLI V3 (`str_replace`/`fs_write`) and Kiro IDE (`edit_file`/`write_file`) payloads.
+2. **AI agent governance (Kiro hooks & MCP):** Fail-closed `bin/kiro-hook.js` wrapper supporting both Kiro CLI V3 (`str_replace`/`fs_write`) and Kiro IDE (`edit_file`/`write_file`) payloads, paired with a zero-dependency NDJSON stdio MCP server (`bin/speccoven-mcp.js` in `.kiro/settings/mcp.json`) and ergonomic `speccoven init` / `speccoven amend` policy commands.
 3. **Interactive Specimen Lab (Web Worker + Web Crypto):** Virtual repo executed inside an isolated ES-module Web Worker with strict CSP (`script-src 'self' blob:; worker-src 'self' blob:; style-src 'self'`) and SHA-256 DNA/chunk-diff visualization.
 4. **In-browser EARS property fuzzer + Forensic Verifier:** Seeded Web Crypto property runner (`P1`–`P5`) plus 5 CLI fixtures, SpecCoven dogfood index, drag-and-drop/paste upload, and full run history.
 

@@ -52,7 +52,7 @@ export function repositoryRoot(cwd: string): string {
   return realpathSync(root);
 }
 
-function resolveCommit(root: string, ref: string): string {
+export function resolveCommit(root: string, ref: string): string {
   return git(root, 'rev-parse', '--verify', `${ref}^{commit}`).toString('ascii').trim();
 }
 

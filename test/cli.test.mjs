@@ -10,6 +10,7 @@ import { captureManifest } from '../dist/local/repository.js';
 
 const executable = fileURLToPath(new URL('../bin/speccoven.js', import.meta.url));
 const hookWrapper = fileURLToPath(new URL('../bin/kiro-hook.js', import.meta.url));
+const mcpWrapper = fileURLToPath(new URL('../bin/speccoven-mcp.js', import.meta.url));
 const hookExecutable = fileURLToPath(new URL('../dist/local/kiro-hook.js', import.meta.url));
 const testOutput = fileURLToPath(new URL('../.speccoven/out/', import.meta.url));
 const tasksFile = '.kiro/specs/fixture/tasks.md';
@@ -388,4 +389,126 @@ test('bin/kiro-hook.js handles IDE edit_file and write_file payloads fail-closed
     },
   };
   assert.match(runWrapper(ideWrite, 0).stdout, /SpecCoven allowed T-01: VALID/);
+});
+
+test('init generates valid policy from tasks.md and requires --force to overwrite', (t) => {
+  const repo = fixture(t);
+  const specDir = join(repo.root, '.kiro/specs/new-spec');
+  mkdirSync(specDir, { recursive: true });
+  const specTasks = '.kiro/specs/new-spec/tasks.md';
+  repo.write(specTasks, [
+    '# New spec',
+    '',
+    '- [ ] 1. T-10 Build widget',
+    '  - `task_type: code`',
+    '- [ ] 2. T-11 Audit widget checks',
+    '  - `task_type: verification`',
+    '',
+  ].join('\n'));
+  repo.git('add', '--', specTasks);
+  repo.git('commit', '--quiet', '-m', 'Add new spec tasks');
+  const head = repo.git('rev-parse', 'HEAD');
+
+  const created = repo.cli(['init', '--spec', 'new-spec', '--cmd', testCommand, '--scope', 'src/,test/,package.json']).json;
+  assert.equal(created.spec, 'new-spec');
+  assert.equal(created.policy_file, '.kiro/specs/new-spec/task-policy.json');
+  assert.equal(created.git_base_commit, head);
+  assert.deepEqual(created.tasks_declared, [
+    { task_id: 'T-10', task_type: 'code' },
+    { task_id: 'T-11', task_type: 'verification' },
+  ]);
+
+  assert.equal(repo.cli(['init', '--spec', 'new-spec', '--cmd', testCommand], 2).json.verdict, 'INVALID_INPUT');
+  const forced = repo.cli(['init', '--spec', 'new-spec', '--cmd', testCommand, '--force']).json;
+  assert.equal(forced.tasks_declared.length, 2);
+
+  assert.equal(repo.cli(['run', '--task', 'T-11', '--cmd', testCommand]).json.stable, true);
+  assert.equal(repo.cli(['verify', '--task', 'T-11']).json.verdict, 'VERIFICATION_ONLY_PASS');
+});
+
+test('amend appends ordered scope approvals and clears UNSCOPED_EDIT', (t) => {
+  const repo = fixture(t);
+  const extra = 'src-other/extra.txt';
+  repo.write(extra, 'extra edit\n');
+  repo.run();
+  const receiptBefore = repo.read(bundleFile);
+  assert.equal(repo.verify(1).verdict, 'UNSCOPED_EDIT');
+
+  const first = repo.cli([
+    'amend', '--task', 'T-01', '--path', extra, '--by', 'Maintainer', '--reason', 'Allow extra notes',
+  ]).json;
+  assert.equal(first.amendment.amendment_id, 'A-01');
+  assert.deepEqual(first.amendment.paths, [extra]);
+  assert.equal(repo.verify().verdict, 'VALID');
+  assert.equal(repo.read(bundleFile), receiptBefore);
+
+  const second = repo.cli([
+    'amend', '--task', 'T-01', '--path', 'docs/', '--by', 'Maintainer', '--reason', 'Allow docs dir',
+  ]).json;
+  assert.equal(second.amendment.amendment_id, 'A-02');
+  assert.equal(repo.cli(['amend', '--task', 'T-01', '--path', '../escape', '--by', 'Maintainer', '--reason', 'Bad'], 2).json.verdict, 'INVALID_INPUT');
+});
+
+test('MCP stdio server handles initialize, tools/list, all 6 tools, and protocol errors', (t) => {
+  const repo = fixture(t);
+  repo.run();
+  const snap = repo.cli(['snapshot', '--task', 'T-01']).json.current_state_manifest;
+  repo.hook({ hook_event_name: 'PostFileSave', file_path: join(repo.root, sourceFile) });
+
+  const requests = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1.0' } } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'ping' },
+    { jsonrpc: '2.0', id: 3, method: 'tools/list' },
+    { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'speccoven_list_tasks', arguments: {} } },
+    { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'speccoven_verify', arguments: { task_id: 'T-01' } } },
+    { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'speccoven_snapshot', arguments: { task_id: 'T-01' } } },
+    { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'speccoven_handoff', arguments: { from_task_id: 'T-01', to_task_id: 'T-02' } } },
+    { jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'speccoven_replay', arguments: { bundle_path: bundleFile, manifest_path: snap } } },
+    { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'speccoven_last_save_report', arguments: {} } },
+    { jsonrpc: '2.0', id: 10, method: 'unknown/method' },
+  ];
+  const input = `${requests.map((r) => JSON.stringify(r)).join('\n')}\n{broken-json\n`;
+  const run = spawnSync(process.execPath, [mcpWrapper], { cwd: repo.root, encoding: 'utf8', input });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stderr, '');
+
+  const lines = run.stdout.trimEnd().split('\n');
+  assert.equal(lines.length, 11);
+  const responses = lines.map((line) => JSON.parse(line));
+  const byId = new Map(responses.filter((r) => r.id !== null).map((r) => [r.id, r]));
+
+  assert.equal(byId.get(1).result.serverInfo.name, 'speccoven');
+  assert.deepEqual(byId.get(2).result, {});
+  assert.deepEqual(byId.get(3).result.tools.map((tool) => tool.name), [
+    'speccoven_list_tasks',
+    'speccoven_verify',
+    'speccoven_snapshot',
+    'speccoven_handoff',
+    'speccoven_replay',
+    'speccoven_last_save_report',
+  ]);
+  const parseTool = (rpcId) => {
+    const res = byId.get(rpcId).result;
+    assert.equal(res.isError, false);
+    return JSON.parse(res.content[0].text);
+  };
+  assert.equal(parseTool(4).tasks.length, 2);
+  assert.equal(parseTool(5).verdict, 'VALID');
+  assert.equal(parseTool(6).current_state_manifest, snap);
+  assert.equal(parseTool(7).allowed, true);
+  assert.equal(parseTool(7).handoff.to_task_id, 'T-02');
+  assert.equal(parseTool(8).verdict, 'VALID');
+  assert.equal(parseTool(9).exists, true);
+  assert.equal(byId.get(10).error.code, -32601);
+  assert.equal(responses.at(-1).error.code, -32700);
+
+  // Verify stale verdict via MCP tools/call
+  repo.write(sourceFile, editedSource);
+  const staleInput = `${JSON.stringify({ jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'speccoven_verify', arguments: { task_id: 'T-01' } } })}\n`;
+  const staleRun = spawnSync(process.execPath, [mcpWrapper], { cwd: repo.root, encoding: 'utf8', input: staleInput });
+  assert.equal(staleRun.status, 0);
+  const staleResp = JSON.parse(staleRun.stdout.trim());
+  assert.equal(staleResp.result.isError, false);
+  assert.equal(JSON.parse(staleResp.result.content[0].text).verdict, 'STALE_EVIDENCE');
 });

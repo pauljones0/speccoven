@@ -63,3 +63,12 @@ The [live spike transcript](../../../SPIKE_LOG.md) records the Phase 1 checks on
 - [x] 16. T-16 Add the browser EARS property fuzzer and verify the Chimera release
   - `task_type: verification`. After T-14 and T-15, wire the seeded browser fuzzer (`P1`–`P5`), fix `SPIKE_LOG.md`, run all CLI/PBT/Chromium checks cleanly, and verify the live GitHub Pages deployment.
   - _Requirements: 6.2, 7.5_
+
+## Phase 5 — Kiro MCP Server & Ergonomic Policy CLI
+
+- [x] 17. T-17 Add `speccoven init`, `speccoven amend`, and the zero-dependency MCP server
+  - `task_type: code`. Implement atomic policy initialization and scope amendments in `src/local/policy.ts`, share action handlers via `src/local/actions.ts`, expose six NDJSON stdio MCP tools in `bin/speccoven-mcp.js`, and configure `.kiro/settings/mcp.json`.
+  - _Requirements: 8.1, 8.2, 8.3_
+- [x] 18. T-18 Verify MCP stdio protocol, `init`/`amend` integration, and live release
+  - `task_type: verification`. After T-17, pass CLI + MCP integration tests, capture dogfood receipts under `.kiro/specs/speccoven-core/evidence/phase-5/`, verify browser parity, and redeploy to GitHub Pages.
+  - _Requirements: 8.1, 8.2, 8.3_
