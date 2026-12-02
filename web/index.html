@@ -3,97 +3,374 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Compare a SpecCoven receipt and current-state manifest for stale checks and unscoped edits.">
+    <meta name="description" content="SpecCoven Frankenstein Chimera Lab: Git forensics, Kiro agent gates, Web Worker test execution, and zero-LLM SHA-256 receipt verification.">
     <meta name="color-scheme" content="dark">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="./styles.css">
-    <title>Receipt Verifier · SpecCoven</title>
+    <title>SpecCoven · Chimera Lab &amp; Forensic Verifier</title>
     <script type="module" src="./app.js"></script>
   </head>
   <body>
     <header class="topbar">
       <div class="wrapper topbar-inner">
-        <div class="wordmark"><span class="mark" aria-hidden="true"></span>SpecCoven</div>
-        <a class="source-link" href="https://github.com/pauljones0/speccoven">Source on GitHub</a>
-      </div>
-    </header>
-    <main class="wrapper">
-      <div class="intro">
-        <h1>Receipt Verifier</h1>
-        <p>Compare a check receipt with the current state to catch stale tests and unscoped edits.</p>
-      </div>
-      <div class="workbench">
-        <aside class="panel inputs" aria-labelledby="inputs-title">
-          <h2 id="inputs-title">Evidence inputs</h2>
-          <div class="mode-control" aria-label="Input method">
-            <button type="button" data-mode="fixture" aria-pressed="true">Demo fixtures</button>
-            <button type="button" data-mode="upload" aria-pressed="false">Upload files</button>
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="3" y="3" width="12" height="12" rx="3" class="mark-limb-a"/>
+            <rect x="17" y="17" width="12" height="12" rx="3" class="mark-limb-b"/>
+            <path d="M13 13 L19 19 M11 19 L15 15 M17 17 L21 13" class="mark-stitch"/>
+          </svg>
+          <div>
+            <div class="wordmark">SpecCoven</div>
+            <div class="wordmark-sub">Kiroween Frankenstein Chimera</div>
           </div>
-          <div id="fixture-inputs">
-            <fieldset class="fixture-list">
-              <legend>Choose a receipt pair</legend>
-              <label><input type="radio" name="fixture" value="valid" checked><span class="fixture-dot good"></span>Valid</label>
-              <label><input type="radio" name="fixture" value="stale"><span class="fixture-dot warn"></span>Stale evidence after edit</label>
-              <label><input type="radio" name="fixture" value="unscoped"><span class="fixture-dot bad"></span>Unscoped edit</label>
-              <label><input type="radio" name="fixture" value="verification"><span class="fixture-dot good"></span>Verification-only task</label>
-            </fieldset>
-            <div class="downloads" aria-label="Download selected inputs">
-              <a id="receipt-download" href="./fixtures/valid/evidence-bundle.json" download="evidence-bundle.json">Receipt JSON</a>
-              <a id="manifest-download" href="./fixtures/valid/current-state-manifest.json" download="current-state-manifest.json">Manifest JSON</a>
-            </div>
-          </div>
-          <div id="upload-inputs" class="upload-fields" hidden>
-            <label for="receipt-file">Evidence bundle <code>evidence-bundle.json</code></label>
-            <input id="receipt-file" type="file" accept=".json,application/json">
-            <label for="manifest-file">Current-state manifest <code>current-state-manifest.json</code></label>
-            <input id="manifest-file" type="file" accept=".json,application/json">
-            <p class="hint">Selected files stay in this browser.</p>
-          </div>
-          <div class="simulation">
-            <label class="switch-label" for="simulate">
-              <span>Simulate 1-line post-test edit</span>
-              <input id="simulate" type="checkbox" role="switch" disabled>
-              <span class="switch-track" aria-hidden="true"></span>
-            </label>
-            <p id="simulation-note" class="hint">Load a pair to simulate an edit.</p>
-          </div>
-        </aside>
-
-        <div class="results">
-          <section class="panel result" aria-labelledby="result-title">
-            <div class="result-head" id="result-head" data-tone="neutral">
-              <div class="result-kicker">Verification result</div>
-              <div id="announcement" aria-live="polite" aria-atomic="true">
-                <h2 id="result-title">Loading receipt pair</h2>
-                <p id="result-description">Reading the default demo files.</p>
-              </div>
-              <span id="evaluation-time" class="duration" hidden></span>
-            </div>
-            <div id="result-details" hidden>
-              <dl id="task-details" class="task-details"></dl>
-              <div class="result-section">
-                <h3>Required checks</h3>
-                <div id="check-results" class="check-results"></div>
-              </div>
-              <div id="file-section" class="result-section" hidden>
-                <h3>File findings</h3>
-                <div id="file-results" class="file-results"></div>
-              </div>
-            </div>
-          </section>
-
-          <section class="panel trust" aria-labelledby="trust-title">
-            <h2 id="trust-title">What this verifies</h2>
-            <div class="trust-grid">
-              <div><h3>Recomputed here</h3><p>Check freshness and scope against the supplied current-state manifest.</p></div>
-              <div><h3>Recorded in the inputs</h3><p>Commands, exit codes, Git commits, file hashes, and any scope approvals.</p></div>
-            </div>
-            <p class="trust-note">The browser does not rerun tests or inspect an unseen local repository.</p>
-          </section>
+        </div>
+        <div class="topbar-meta">
+          <span class="meta-pill">0 LLM Tokens</span>
+          <span class="meta-pill">Shared TS Core</span>
+          <span class="meta-pill">Local Execution</span>
+          <a class="source-link" href="https://github.com/pauljones0/speccoven">GitHub Repo</a>
         </div>
       </div>
-      <noscript><p class="notice">Enable JavaScript to compare receipts in this browser.</p></noscript>
+    </header>
+
+    <main class="wrapper">
+      <section class="hero">
+        <div class="hero-copy">
+          <h1>Catch stale AI test evidence before <code>[x]</code> ships.</h1>
+          <p>Four stitched verification limbs—Git tree forensics, Kiro agent gates, sandboxed Web Worker check runs, and browser EARS property fuzzing—sharing one deterministic TypeScript evaluator.</p>
+        </div>
+        <div class="chimera-strip" aria-label="Four stitched technologies">
+          <span class="limb-badge"><strong>Limb 1</strong> Git Index &amp; Blob Forensics</span>
+          <span class="limb-stitch" aria-hidden="true">⚡</span>
+          <span class="limb-badge"><strong>Limb 2</strong> Kiro V3/IDE Hook Gate</span>
+          <span class="limb-stitch" aria-hidden="true">⚡</span>
+          <span class="limb-badge"><strong>Limb 3</strong> ES-Module Worker + Web Crypto</span>
+          <span class="limb-stitch" aria-hidden="true">⚡</span>
+          <span class="limb-badge"><strong>Limb 4</strong> Browser EARS Fuzzer</span>
+        </div>
+      </section>
+
+      <nav class="workspace-tabs" role="tablist" aria-label="SpecCoven workspaces">
+        <button type="button" role="tab" id="tab-lab" data-tab="lab" aria-selected="true" aria-controls="panel-lab">
+          <span class="tab-index">01</span>
+          <span class="tab-label">Live Specimen Lab</span>
+        </button>
+        <button type="button" role="tab" id="tab-verifier" data-tab="verifier" aria-selected="false" aria-controls="panel-verifier" tabindex="-1">
+          <span class="tab-index">02</span>
+          <span class="tab-label">Forensic Verifier</span>
+        </button>
+        <button type="button" role="tab" id="tab-fuzzer" data-tab="fuzzer" aria-selected="false" aria-controls="panel-fuzzer" tabindex="-1">
+          <span class="tab-index">03</span>
+          <span class="tab-label">Invariant Fuzzer</span>
+        </button>
+      </nav>
+
+      <!-- WORKSPACE 1: LIVE SPECIMEN LAB -->
+      <section id="panel-lab" role="tabpanel" aria-labelledby="tab-lab" class="workspace-panel">
+        <section class="panel scenario-bar" aria-label="Guided stale-evidence scenarios">
+          <div class="scenario-head">
+            <div>
+              <h2>Live Chimera Experiment</h2>
+              <p>Edit code, run real tests in an isolated Web Worker, trigger Kiro’s <code>PreToolUse</code> hook, and export CLI-replayable bundles.</p>
+            </div>
+            <div class="policy-controls">
+              <label class="inline-select">
+                <span>Task type</span>
+                <select id="lab-task-type">
+                  <option value="code">code</option>
+                  <option value="verification">verification</option>
+                </select>
+              </label>
+              <button type="button" id="lab-uncheck-btn" class="btn-ghost btn-sm" hidden>Uncheck T-01 [ ]</button>
+              <button type="button" class="btn-ghost btn-sm" data-lab-action="reset-lab">Reset Specimen</button>
+            </div>
+          </div>
+          <div class="action-strip">
+            <button type="button" class="btn-primary" data-lab-action="run-check">1. Run Check (Worker)</button>
+            <button type="button" class="btn-warn" data-lab-action="sneak-edit">2. Sneak 1-Line Edit</button>
+            <button type="button" class="btn-accent" data-lab-action="kiro-gate">3. Try Kiro [x] Gate</button>
+            <button type="button" class="btn-danger" data-lab-action="add-unscoped">4. Add Unscoped File</button>
+            <button type="button" class="btn-ghost" data-lab-action="break-test">5. Break Test</button>
+            <button type="button" class="btn-ghost" data-lab-action="bump-commit">Simulate git commit</button>
+            <button type="button" class="btn-ghost" data-lab-action="handoff">Emit Handoff T-01 → T-02</button>
+          </div>
+        </section>
+
+        <div class="lab-grid">
+          <div class="lab-left">
+            <section class="panel editor-panel" aria-label="Editable virtual repository">
+              <div class="editor-shell">
+                <div class="file-tree-col">
+                  <div class="pane-label">Virtual repository</div>
+                  <div id="lab-file-tree" class="file-tree"></div>
+                </div>
+                <div class="code-col">
+                  <div class="editor-header">
+                    <code id="lab-editor-path">src/greet.js</code>
+                    <span id="lab-editor-status" class="hint-inline">Live edits re-hash via Web Crypto SHA-256.</span>
+                  </div>
+                  <label class="sr-only" for="lab-editor">Selected file contents</label>
+                  <textarea id="lab-editor" class="code-editor" spellcheck="false" rows="11"></textarea>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel terminal-panel" aria-label="Worker and Kiro hook output">
+              <div class="terminal-grid">
+                <div class="terminal-card">
+                  <div class="pane-label">Web Worker check runner</div>
+                  <pre id="lab-worker-log" class="terminal-pre"></pre>
+                </div>
+                <div class="terminal-card">
+                  <div class="pane-label">Kiro PreToolUse [x] gate</div>
+                  <pre id="lab-gate-log" class="terminal-pre" data-tone="neutral"></pre>
+                </div>
+                <div class="terminal-card terminal-span">
+                  <div class="pane-label">Gated handoff (T-01 → T-02)</div>
+                  <pre id="lab-handoff-log" class="terminal-pre" data-tone="neutral"></pre>
+                </div>
+              </div>
+            </section>
+
+            <section id="lab-amendment-box" class="panel amendment-composer" hidden>
+              <h3>Approve scope amendment</h3>
+              <p class="hint">Extend scope with an append-only approval while keeping the original declaration and historical runs intact.</p>
+              <div id="lab-amendment-paths" class="chip-list"></div>
+              <form id="lab-amendment-form" class="amendment-form">
+                <label>
+                  <span>Approved by</span>
+                  <input id="lab-amendment-owner" type="text" value="Spec owner" required>
+                </label>
+                <label>
+                  <span>Reason</span>
+                  <input id="lab-amendment-reason" type="text" value="Approve observed file outside original scope" required>
+                </label>
+                <button type="submit" class="btn-primary">Append Approval</button>
+              </form>
+            </section>
+
+            <section class="panel export-panel">
+              <div class="export-head">
+                <div>
+                  <h3>Export &amp; cross-verify</h3>
+                  <p class="hint">Replay locally with <code>speccoven replay --bundle evidence-bundle.json --manifest current-state-manifest.json</code></p>
+                </div>
+                <div class="export-actions">
+                  <button type="button" id="lab-download-bundle" class="btn-ghost">Download bundle</button>
+                  <button type="button" id="lab-download-manifest" class="btn-ghost">Download manifest</button>
+                  <button type="button" id="lab-inspect-btn" class="btn-accent">Inspect in Forensic Verifier</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="lab-right">
+            <section class="panel result" aria-labelledby="lab-result-title">
+              <div class="result-head" id="lab-result-head" data-tone="neutral">
+                <div class="result-head-top">
+                  <span class="result-kicker">Specimen verdict</span>
+                  <span id="lab-evaluation-time" class="duration" hidden></span>
+                </div>
+                <div aria-live="polite" aria-atomic="true">
+                  <h2 id="lab-result-title">Initializing specimen</h2>
+                  <p id="lab-result-description">Running baseline check in Web Worker.</p>
+                </div>
+              </div>
+              <div class="result-body">
+                <div class="result-section">
+                  <h3>Provenance timeline</h3>
+                  <div id="lab-provenance" class="provenance-wrap"></div>
+                </div>
+                <dl id="lab-task-details" class="task-details"></dl>
+                <div class="result-section">
+                  <h3>Scope &amp; amendments</h3>
+                  <div id="lab-scope"></div>
+                </div>
+                <div class="result-section">
+                  <h3>Required checks</h3>
+                  <div id="lab-check-results" class="check-results"></div>
+                </div>
+                <div id="lab-file-section" class="result-section" hidden>
+                  <h3>File findings &amp; SHA-256 diff</h3>
+                  <div id="lab-file-results" class="file-results"></div>
+                </div>
+                <div class="result-section">
+                  <h3>Raw JSON artifacts</h3>
+                  <div id="lab-json-inspector"></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel trust">
+              <h2>Sandbox boundary</h2>
+              <p class="hint">The Specimen Lab executes your editable virtual files in a local Web Worker and hashes bytes with Web Crypto SHA-256 to exercise the same TypeScript verifier used by the CLI and Kiro hooks. Switch to <strong>Forensic Verifier</strong> to audit exported CLI receipts.</p>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- WORKSPACE 2: FORENSIC VERIFIER -->
+      <section id="panel-verifier" role="tabpanel" aria-labelledby="tab-verifier" class="workspace-panel" hidden>
+        <div class="workbench">
+          <aside class="panel inputs" aria-labelledby="inputs-title">
+            <h2 id="inputs-title">Evidence inputs</h2>
+            <div class="mode-control" aria-label="Input method">
+              <button type="button" data-mode="fixture" aria-pressed="true">CLI fixtures</button>
+              <button type="button" data-mode="dogfood" aria-pressed="false">Dogfood</button>
+              <button type="button" data-mode="upload" aria-pressed="false">Upload / Paste</button>
+            </div>
+
+            <div id="fixture-inputs">
+              <fieldset class="fixture-list">
+                <legend>Choose a CLI-generated receipt pair</legend>
+                <label><input type="radio" name="fixture" value="valid" checked><span class="fixture-dot good"></span>Valid</label>
+                <label><input type="radio" name="fixture" value="stale"><span class="fixture-dot warn"></span>Stale evidence after edit</label>
+                <label><input type="radio" name="fixture" value="unscoped"><span class="fixture-dot bad"></span>Unscoped edit</label>
+                <label><input type="radio" name="fixture" value="missing"><span class="fixture-dot warn"></span>Missing / failed evidence</label>
+                <label><input type="radio" name="fixture" value="verification"><span class="fixture-dot info"></span>Verification-only task</label>
+              </fieldset>
+              <div class="downloads" aria-label="Download selected inputs">
+                <a id="receipt-download" href="./fixtures/valid/evidence-bundle.json" download="evidence-bundle.json">Receipt JSON</a>
+                <a id="manifest-download" href="./fixtures/valid/current-state-manifest.json" download="current-state-manifest.json">Manifest JSON</a>
+              </div>
+            </div>
+
+            <div id="dogfood-inputs" hidden>
+              <p id="dogfood-status" class="hint">Archived self-verification receipts from SpecCoven’s own <code>.kiro/</code> directory.</p>
+              <fieldset id="dogfood-list" class="dogfood-list" aria-label="SpecCoven dogfood pairs"></fieldset>
+            </div>
+
+            <div id="upload-inputs" class="upload-fields" hidden>
+              <div id="dropzone" class="dropzone" tabindex="0">
+                <strong>Drop both JSON files here</strong>
+                <p id="drop-status" class="hint">Drop evidence-bundle.json and current-state-manifest.json here, or select files below.</p>
+              </div>
+              <label for="receipt-file">Evidence bundle <code>evidence-bundle.json</code></label>
+              <input id="receipt-file" type="file" accept=".json,application/json">
+              <label for="manifest-file">Current-state manifest <code>current-state-manifest.json</code></label>
+              <input id="manifest-file" type="file" accept=".json,application/json">
+              <details class="paste-details">
+                <summary>Paste raw JSON instead</summary>
+                <div class="paste-grid">
+                  <label for="paste-bundle">Evidence bundle JSON</label>
+                  <textarea id="paste-bundle" rows="4" spellcheck="false" placeholder="{ &quot;schema_version&quot;: 1, ... }"></textarea>
+                  <label for="paste-manifest">Current-state manifest JSON</label>
+                  <textarea id="paste-manifest" rows="4" spellcheck="false" placeholder="{ &quot;schema_version&quot;: 1, ... }"></textarea>
+                  <button type="button" id="paste-verify-btn" class="btn-primary">Verify pasted JSON</button>
+                </div>
+              </details>
+            </div>
+
+            <div class="simulation">
+              <label class="select-field" for="simulate-target">
+                <span>Simulation target file</span>
+                <select id="simulate-target" disabled></select>
+              </label>
+              <label class="switch-label" for="simulate">
+                <span>Simulate 1-line post-test edit</span>
+                <input id="simulate" type="checkbox" role="switch" disabled>
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+              <p id="simulation-note" class="hint">Load a pair to simulate an edit.</p>
+            </div>
+          </aside>
+
+          <div class="results">
+            <section class="panel result" aria-labelledby="result-title">
+              <div class="result-head" id="result-head" data-tone="neutral">
+                <div class="result-head-top">
+                  <span class="result-kicker">Verification result</span>
+                  <span id="evaluation-time" class="duration" hidden></span>
+                </div>
+                <div id="announcement" aria-live="polite" aria-atomic="true">
+                  <h2 id="result-title">Loading receipt pair</h2>
+                  <p id="result-description">Reading the default demo files.</p>
+                </div>
+              </div>
+              <div id="result-details" hidden>
+                <div class="result-section">
+                  <h3>Provenance timeline</h3>
+                  <div id="verifier-provenance" class="provenance-wrap"></div>
+                </div>
+                <dl id="task-details" class="task-details"></dl>
+                <div class="result-section">
+                  <h3>Scope &amp; amendments</h3>
+                  <div id="verifier-scope"></div>
+                </div>
+                <div class="result-section">
+                  <h3>Required checks</h3>
+                  <div id="check-results" class="check-results"></div>
+                </div>
+                <div id="file-section" class="result-section" hidden>
+                  <h3>File findings &amp; SHA-256 diff</h3>
+                  <div id="file-results" class="file-results"></div>
+                </div>
+                <div class="result-section">
+                  <h3>Raw JSON artifacts</h3>
+                  <div id="verifier-json-inspector"></div>
+                </div>
+              </div>
+            </section>
+
+            <section id="trust-panel" class="panel trust" aria-labelledby="trust-title">
+              <h2 id="trust-title">What this verifies</h2>
+              <div class="trust-grid">
+                <div><h3>Recomputed here</h3><p>Check freshness and scope against the supplied current-state manifest.</p></div>
+                <div><h3>Recorded in supplied inputs</h3><p>Commands, exit codes, Git commits, file hashes, and any scope approvals.</p></div>
+              </div>
+              <p class="trust-note">The browser does not rerun tests or inspect an unseen local repository.</p>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- WORKSPACE 3: INVARIANT FUZZER -->
+      <section id="panel-fuzzer" role="tabpanel" aria-labelledby="tab-fuzzer" class="workspace-panel" hidden>
+        <section class="panel fuzzer-controls">
+          <div class="fuzzer-head">
+            <div>
+              <h2>In-Browser EARS Property Fuzzer</h2>
+              <p>Generates randomized file trees, Web Crypto SHA-256 digests, and adversarial inputs against the byte-identical compiled <code>verifyEvidence()</code> core.</p>
+            </div>
+            <div class="fuzzer-form">
+              <label>
+                <span>Seed</span>
+                <input id="pbt-seed" type="number" min="0" value="26112801">
+              </label>
+              <label>
+                <span>Cases / property</span>
+                <select id="pbt-count">
+                  <option value="250" selected>250 (1,250 total)</option>
+                  <option value="500">500 (2,500 total)</option>
+                  <option value="1000">1,000 (5,000 total)</option>
+                </select>
+              </label>
+              <button type="button" id="pbt-run-btn" class="btn-primary">Run EARS Property Suite</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel result">
+          <div class="result-head" id="pbt-result-head" data-tone="neutral">
+            <div class="result-head-top">
+              <span class="result-kicker">Fuzzer verdict</span>
+              <span id="pbt-duration" class="duration" hidden></span>
+            </div>
+            <div aria-live="polite" aria-atomic="true">
+              <h2 id="pbt-result-title">Ready to fuzz EARS invariants</h2>
+              <p id="pbt-result-description">Run the seeded suite to test staleness, verification-only tasks, fresh reruns, scope amendments, and input ordering.</p>
+            </div>
+          </div>
+          <dl id="pbt-summary-stats" class="task-details"></dl>
+          <div class="result-section">
+            <h3>Linked EARS properties</h3>
+            <div id="pbt-property-list" class="pbt-list"></div>
+          </div>
+        </section>
+      </section>
+
+      <noscript><p class="notice">Enable JavaScript to run the Specimen Lab, Forensic Verifier, and Invariant Fuzzer.</p></noscript>
     </main>
   </body>
 </html>

@@ -11,7 +11,17 @@ type HookVerdict = VerificationResult | { verdict: 'INVALID_INPUT'; error: strin
 type HookEvent = {
   hook_event_name: string;
   tool_name?: string;
-  tool_input?: { path?: string; oldStr?: string; newStr?: string; replace_all?: boolean; text?: string };
+  tool_input?: {
+    path?: string;
+    file_path?: string;
+    oldStr?: string;
+    old_str?: string;
+    newStr?: string;
+    new_str?: string;
+    replace_all?: boolean;
+    text?: string;
+    content?: string;
+  };
   file_path?: string;
 };
 
@@ -34,13 +44,21 @@ function verify(root: string, taskId: string): { status: number; output: string;
 
 function proposedMarkdown(event: HookEvent, current: string): string {
   const input = event.tool_input;
-  if (event.tool_name === 'str_replace' && typeof input?.oldStr === 'string' && input.oldStr && typeof input.newStr === 'string') {
-    const occurrences = current.split(input.oldStr).length - 1;
-    if (occurrences === 0 || (occurrences !== 1 && !input.replace_all)) throw new Error('Task edit must match its original text unambiguously');
-    const replacement = input.newStr;
-    return input.replace_all ? current.replaceAll(input.oldStr, () => replacement) : current.replace(input.oldStr, () => replacement);
+  if (event.tool_name === 'str_replace' || event.tool_name === 'edit_file') {
+    const oldText = input?.oldStr ?? input?.old_str;
+    const newText = input?.newStr ?? input?.new_str;
+    if (typeof oldText === 'string' && oldText && typeof newText === 'string') {
+      const occurrences = current.split(oldText).length - 1;
+      if (occurrences === 0 || (occurrences !== 1 && !input?.replace_all)) {
+        throw new Error('Task edit must match its original text unambiguously');
+      }
+      return input?.replace_all ? current.replaceAll(oldText, () => newText) : current.replace(oldText, () => newText);
+    }
   }
-  if (event.tool_name === 'fs_write' && typeof input?.text === 'string') return input.text;
+  if (event.tool_name === 'fs_write' || event.tool_name === 'write_file') {
+    const written = input?.text ?? input?.content;
+    if (typeof written === 'string') return written;
+  }
   if (event.tool_name === 'fs_append' && typeof input?.text === 'string') return current + input.text;
   throw new Error('Unsupported edit payload for a managed task list. Use Kiro Edit on the numbered checkbox.');
 }
@@ -57,7 +75,7 @@ function taskList(markdown: string): { masked: string; checked: Set<string> } {
 }
 
 function gateCompletion(root: string, event: HookEvent): number {
-  const path = repositoryPath(root, event.tool_input?.path);
+  const path = repositoryPath(root, event.tool_input?.path ?? event.tool_input?.file_path);
   if (!path?.startsWith('.kiro/specs/') || !path.endsWith('/tasks.md')) return 0;
   const bindings = readTaskBindings(root).filter((entry) => entry.tasks_file === path);
   if (!bindings.length) return 0;
@@ -79,7 +97,7 @@ function gateCompletion(root: string, event: HookEvent): number {
 }
 
 function reportSavedPath(root: string, event: HookEvent): void {
-  const path = repositoryPath(root, event.file_path);
+  const path = repositoryPath(root, event.file_path ?? event.tool_input?.file_path ?? event.tool_input?.path);
   if (!path) return;
   const diagnostics: { task_id: string; verification: HookVerdict }[] = [];
   for (const { task_id: id } of readTaskBindings(root)) {

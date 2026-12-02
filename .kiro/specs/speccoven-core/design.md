@@ -2,7 +2,7 @@
 
 ## Architecture
 
-The Node.js CLI reads local Git state, hashes working-tree bytes with SHA-256, and records the results of explicitly invoked checks. One pure TypeScript verifier validates and compares a receipt and a current manifest. The CLI calls it with a fresh local snapshot. The static browser app calls the same module with two supplied files. The module takes all decision inputs as arguments and uses zero LLM tokens, network calls, or ambient state. See [the receipt design decision](../../../DECISIONS.md).
+The Node.js CLI reads local Git state, hashes working-tree bytes with SHA-256, and records the results of explicitly invoked checks. One pure TypeScript verifier validates and compares a receipt and a current manifest. The CLI calls it with a fresh local snapshot or via `speccoven replay --bundle <file> --manifest <file>`. The static browser app runs the same compiled module across three tabs: an interactive **Live Specimen Lab** (isolated ES-module Web Worker test execution + Web Crypto SHA-256), a **Forensic Verifier** (5 CLI fixtures, archived SpecCoven dogfood index, drag-and-drop/paste JSON, visual SHA-256 DNA diffing, and SVG provenance graph), and an **Invariant Fuzzer** (seeded browser EARS property suite). The shared verifier module takes all decision inputs as arguments and uses zero LLM tokens, network calls, or ambient state. See [the receipt design decision](../../../DECISIONS.md).
 
 ## Receipt and manifest contract
 
@@ -40,7 +40,7 @@ Show the per-check reason and exact before/current hashes for each drifted path,
 
 ## Kiro and handoff
 
-The Kiro `PreToolUse` hook examines file edits to a managed `tasks.md` and invokes `verify` for each task moving to `[x]`. A failing verdict stops the tool before it writes the checkbox. Save substantive task text changes and rerun checks before completing the task. The `PostFileSave` hook runs after Kiro edits a file and publishes diagnostics under `.speccoven/out/last-save-report.json`, where Kiro can read the changed path and prior/current hashes. Shell and editor changes enter the same comparison on explicit verification or handoff.
+The Kiro `PreToolUse` hook invokes `node bin/kiro-hook.js`, which fails closed with exit `2` if `dist/` is not built. It examines file edits (`str_replace`, `fs_write`, `fs_append`, `edit_file`, `write_file`) to a managed `tasks.md` and invokes `verify` for each task moving to `[x]`. A failing verdict stops the tool before it writes the checkbox. Save substantive task text changes and rerun checks before completing the task. The `PostFileSave` hook runs after Kiro edits a file and publishes diagnostics under `.speccoven/out/last-save-report.json`, where Kiro can read the changed path and prior/current hashes. Shell and editor changes enter the same comparison on explicit verification or handoff.
 
 The local `handoff --from T-01 --to T-02` command emits a brief only for a source verdict of `VALID`. Its brief contains the task IDs, source commit, evidence location, and target task list. See the [Kiro live acceptance transcript](../../../SPIKE_LOG.md#2026-11-28--phase-2-kiro-integration).
 

@@ -7,6 +7,7 @@ import {
   effectiveScope,
   isGeneratedOutput,
   isInScope,
+  maskCheckboxes,
   parsePolicyDocument,
   policyFilename,
   specNamePattern,
@@ -15,6 +16,7 @@ import {
   validateRepoPath,
   EvidenceInputError,
 } from '../core/evidence.js';
+export { maskCheckboxes };
 import type { CurrentManifest, FileHash, Observation, TaskBinding } from '../core/evidence.js';
 
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -105,15 +107,6 @@ export function readTaskBinding(root: string, taskId: string): TaskBinding {
 
 function sha256(bytes: Buffer | string): string {
   return createHash('sha256').update(bytes).digest('hex');
-}
-
-export function maskCheckboxes(markdown: string, record?: (taskId: string, checked: boolean) => void): string {
-  // Use the same recognized entries for task lookup and coverage normalization.
-  return markdown.replace(/^(- \[)([ xX-])(\] [0-9]+(?:\.[0-9]+)*\. (T-[0-9]{2,})(?=[ \t\r\n]|$))/gm,
-    (_line: string, start: string, state: string, end: string, taskId: string) => {
-      record?.(taskId, state === 'x' || state === 'X');
-      return `${start} ${end}`;
-    });
 }
 
 function taskFileState(root: string, binding: TaskBinding): { file: FileHash; checked: boolean } {

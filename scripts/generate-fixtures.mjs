@@ -83,6 +83,10 @@ try {
   write('notes.txt', 'An edit outside the task scope.\n');
   const outside = runTest('T-01');
   capture('unscoped', 'T-01', outside, 'UNSCOPED_EDIT', 1);
+  rmSync(join(root, 'notes.txt'));
+  write('src/greet.js', greeting.replace('Hello, ', 'Howdy, '));
+  const failedRun = JSON.parse(command(process.execPath, [cli, 'run', '--task', 'T-01', '--cmd', 'npm test'], 1));
+  capture('missing', 'T-01', failedRun.evidence_bundle, 'MISSING_EVIDENCE', 1);
   writeFileSync(join(scratch, 'fixture-cli-verdicts.json'), JSON.stringify(verificationResults, null, 2) + '\n');
 } finally {
   rmSync(root, { recursive: true, force: true });

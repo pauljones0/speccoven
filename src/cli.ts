@@ -1,16 +1,18 @@
 import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { assertCompatibleTask, EvidenceInputError, parseEvidenceBundle, parseManifest, taskIdPattern } from './core/evidence.js';
 import type { CheckRun, Observation, RequiredCheck, TaskBinding } from './core/evidence.js';
 import { compareObservations, hasDrift, isPassingVerdict, verifyEvidence } from './core/verify.js';
 import { assertNoActiveRun, manifestPath, readReceipt, receiptPath, withRunLock, writeManifest, writeReceipt } from './local/receipts.js';
-import { captureManifest, readTaskBinding, repositoryRoot, takeObservation } from './local/repository.js';
+import { captureManifest, readJson, readOptionalFile, readTaskBinding, repositoryRoot, takeObservation } from './local/repository.js';
 
 const usage = `Usage
   speccoven run --task T-01 --cmd "npm test"
   speccoven verify --task T-01
   speccoven snapshot --task T-01
-  speccoven handoff --from T-01 --to T-02`;
+  speccoven handoff --from T-01 --to T-02
+  speccoven replay --bundle <file> --manifest <file>`;
 
 function printJson(value: object): void {
   console.log(JSON.stringify(value));
@@ -90,25 +92,51 @@ function handoff(root: string, from: string, to: string): number {
   return 0;
 }
 
+function replay(bundleFile: string, manifestFile: string): number {
+  const bundleObserved = readOptionalFile(resolve(process.cwd(), bundleFile));
+  if (!bundleObserved) throw new EvidenceInputError(`Evidence bundle ${JSON.stringify(bundleFile)} is missing`);
+  const manifestObserved = readOptionalFile(resolve(process.cwd(), manifestFile));
+  if (!manifestObserved) throw new EvidenceInputError(`Current-state manifest ${JSON.stringify(manifestFile)} is missing`);
+  const bundle = readJson(bundleObserved.bytes, bundleFile);
+  const manifest = readJson(manifestObserved.bytes, manifestFile);
+  const result = verifyEvidence(bundle, manifest);
+  printJson(result);
+  return isPassingVerdict(result.verdict) ? 0 : 1;
+}
+
 function main(argv: string[]): number {
   const [action, ...args] = argv;
   if (action === '--help' || action === '-h' || (args.length === 1 && args[0] === '--help')) {
     console.log(usage);
     return 0;
   }
-  if (action !== 'run' && action !== 'verify' && action !== 'snapshot' && action !== 'handoff') {
-    throw new EvidenceInputError('Use speccoven run, verify, snapshot, or handoff. See --help.');
+  if (action !== 'run' && action !== 'verify' && action !== 'snapshot' && action !== 'handoff' && action !== 'replay') {
+    throw new EvidenceInputError('Use speccoven run, verify, snapshot, handoff, or replay. See --help.');
   }
   const { values, tokens } = parseArgs({
     args,
-    options: { task: { type: 'string' }, cmd: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' } },
+    options: {
+      task: { type: 'string' },
+      cmd: { type: 'string' },
+      from: { type: 'string' },
+      to: { type: 'string' },
+      bundle: { type: 'string' },
+      manifest: { type: 'string' },
+    },
     tokens: true,
   });
   const names = tokens.flatMap((token) => token.kind === 'option' ? [token.name] : []);
   if (names.length !== new Set(names).size) throw new EvidenceInputError('Each option can be supplied only once');
-  const allowed = action === 'handoff' ? ['from', 'to'] : action === 'run' ? ['task', 'cmd'] : ['task'];
+  const allowed = action === 'handoff' ? ['from', 'to'] : action === 'replay' ? ['bundle', 'manifest'] : action === 'run' ? ['task', 'cmd'] : ['task'];
   const unexpected = names.find((name) => !allowed.includes(name));
   if (unexpected) throw new EvidenceInputError(`${action} does not accept --${unexpected}`);
+  if (action === 'replay') {
+    const { bundle, manifest } = values;
+    if (!bundle || !manifest) {
+      throw new EvidenceInputError('replay requires --bundle <file> and --manifest <file>');
+    }
+    return replay(bundle, manifest);
+  }
   if (action === 'handoff') {
     const { from, to } = values;
     if (!from || !to || !taskIdPattern.test(from) || !taskIdPattern.test(to) || from === to) {

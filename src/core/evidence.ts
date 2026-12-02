@@ -138,6 +138,15 @@ export function effectiveScope(policy: TaskPolicy): string[] {
   return [...policy.declared_scope, ...policy.approved_scope_amendments.flatMap((approval) => approval.paths)];
 }
 
+export function maskCheckboxes(markdown: string, record?: (taskId: string, checked: boolean) => void): string {
+  // Use the same recognized entries for task lookup and coverage normalization.
+  return markdown.replace(/^(- \[)([ xX-])(\] [0-9]+(?:\.[0-9]+)*\. (T-[0-9]{2,})(?=[ \t\r\n]|$))/gm,
+    (_line: string, start: string, state: string, end: string, taskId: string) => {
+      record?.(taskId, state === 'x' || state === 'X');
+      return `${start} ${end}`;
+    });
+}
+
 function parsePaths(value: unknown, field: string, allowDirectory = false): string[] {
   const paths = array(value, field, (entry, label) => validateRepoPath(entry, label, allowDirectory));
   assertUnique(paths, field, (path) => path);

@@ -1,0 +1,659 @@
+import {
+  compareText,
+  effectiveScope,
+  isInScope,
+  maskCheckboxes,
+  parseEvidenceBundle,
+  parseManifest,
+} from './core/evidence.js';
+import { isPassingVerdict, verifyEvidence } from './core/verify.js';
+import {
+  VERDICT_META,
+  detailRow,
+  el,
+  renderCheckCards,
+  renderFileFindings,
+  renderJsonInspector,
+  renderProvenanceGraph,
+  renderScopePanel,
+  sha256Hex,
+} from './ui-helpers.js';
+
+const TASKS_FILE = '.kiro/specs/demo/tasks.md';
+const BASE_COMMIT = '189f131035a4d55f8a0ee8341936405017e11a13';
+
+const INITIAL_FILES = {
+  'src/greet.js': "export function greet(name) {\n  return 'Hello, ' + (name || 'world') + '!';\n}\n",
+  'test/greet.js': [
+    "import { greet } from '../src/greet.js';",
+    '',
+    'function assertEqual(actual, expected) {',
+    '  if (actual !== expected) {',
+    '    throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);',
+    '  }',
+    '}',
+    '',
+    "assertEqual(greet('Kiro'), 'Hello, Kiro!');",
+    "if (!greet('').startsWith('Hello, ')) {",
+    '  throw new Error(\'Fallback greeting must start with "Hello, "\');',
+    '}',
+    'console.log(\'PASS greet("Kiro") and fallback greeting\');',
+    '',
+  ].join('\n'),
+  'package.json': `${JSON.stringify({
+    name: 'speccoven-specimen',
+    version: '1.0.0',
+    private: true,
+    type: 'module',
+    scripts: { test: 'node test/greet.js' },
+  }, null, 2)}\n`,
+  [TASKS_FILE]: '# Demo tasks\n\n- [ ] 1. T-01 Record evidence for greeting logic\n- [ ] 2. T-02 Verify the existing greeting logic\n',
+};
+
+const NODE_ASSERT_SHIM = `
+export function ok(value, message) {
+  if (!value) throw new Error(message || 'Assertion failed');
+}
+export function equal(actual, expected, message) {
+  if (!Object.is(actual, expected)) {
+    throw new Error(message || \`Expected \${JSON.stringify(expected)}, got \${JSON.stringify(actual)}\`);
+  }
+}
+export function strictEqual(actual, expected, message) {
+  return equal(actual, expected, message);
+}
+export default { ok, equal, strictEqual };
+`;
+
+const WORKER_RUNNER_SOURCE = `
+const logs = [];
+const errors = [];
+const format = (args) => args.map((item) => {
+  if (typeof item === 'string') return item;
+  try { return JSON.stringify(item); } catch { return String(item); }
+}).join(' ');
+console.log = (...args) => logs.push(format(args));
+console.info = (...args) => logs.push(format(args));
+console.warn = (...args) => errors.push(format(args));
+console.error = (...args) => errors.push(format(args));
+self.onmessage = async ({ data }) => {
+  try {
+    await import(data.entryUrl);
+    self.postMessage({ exitCode: 0, signal: null, executionError: null, logs, errors });
+  } catch (error) {
+    const message = error instanceof Error ? (error.stack || error.message) : String(error);
+    errors.push(message);
+    self.postMessage({ exitCode: 1, signal: null, executionError: null, logs, errors });
+  }
+};
+`;
+
+function resolveVirtualImport(fromPath, specifier) {
+  if (specifier === 'node:assert' || specifier === 'node:assert/strict') return '__node_assert__';
+  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return null;
+  const baseParts = fromPath.split('/').slice(0, -1);
+  for (const part of specifier.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') baseParts.pop();
+    else baseParts.push(part);
+  }
+  return baseParts.join('/');
+}
+
+async function runTestInWorker(files) {
+  const createdUrls = [];
+  const registerBlob = (source) => {
+    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+    createdUrls.push(url);
+    return url;
+  };
+
+  try {
+    const assertUrl = registerBlob(NODE_ASSERT_SHIM);
+    const moduleUrls = new Map();
+
+    // Register non-test JS modules first so test modules can rewrite imports to blob URLs.
+    const jsPaths = [...files.keys()].filter((path) => path.endsWith('.js') || path.endsWith('.mjs')).sort(compareText);
+    const nonTestPaths = jsPaths.filter((path) => path !== 'test/greet.js');
+    for (const path of nonTestPaths) {
+      moduleUrls.set(path, registerBlob(files.get(path)));
+    }
+
+    const testSource = files.get('test/greet.js') ?? '';
+    const rewrittenTest = testSource.replace(
+      /(from\s+|import\s*\(\s*)(['"])([^'"]+)\2/g,
+      (full, prefix, quote, specifier) => {
+        const target = resolveVirtualImport('test/greet.js', specifier);
+        if (target === '__node_assert__') return `${prefix}${quote}${assertUrl}${quote}`;
+        if (target && moduleUrls.has(target)) return `${prefix}${quote}${moduleUrls.get(target)}${quote}`;
+        return full;
+      },
+    );
+    const entryUrl = registerBlob(rewrittenTest);
+    const runnerUrl = registerBlob(WORKER_RUNNER_SOURCE);
+
+    return await new Promise((resolve) => {
+      const worker = new Worker(runnerUrl, { type: 'module' });
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        worker.terminate();
+        resolve({
+          exitCode: null,
+          signal: 'SIGKILL',
+          executionError: 'Test worker timed out after 2000ms',
+          logs: [],
+          errors: ['Test worker timed out after 2000ms'],
+        });
+      }, 2000);
+
+      worker.onmessage = ({ data }) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        worker.terminate();
+        resolve(data);
+      };
+
+      worker.onerror = (event) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        worker.terminate();
+        resolve({
+          exitCode: 1,
+          signal: null,
+          executionError: null,
+          logs: [],
+          errors: [event.message || 'Worker module syntax or import error'],
+        });
+      };
+
+      worker.postMessage({ entryUrl });
+    });
+  } finally {
+    for (const url of createdUrls) URL.revokeObjectURL(url);
+  }
+}
+
+export function initSpecimenLab({ onInspectPair, onVerdictChange }) {
+  const root = document.getElementById('panel-lab');
+  if (!root) return { getCurrentVerdict: () => null };
+
+  const dom = {
+    verdictBanner: document.getElementById('lab-result-head'),
+    verdictTitle: document.getElementById('lab-result-title'),
+    verdictDesc: document.getElementById('lab-result-description'),
+    duration: document.getElementById('lab-evaluation-time'),
+    taskDetails: document.getElementById('lab-task-details'),
+    provenance: document.getElementById('lab-provenance'),
+    scope: document.getElementById('lab-scope'),
+    checks: document.getElementById('lab-check-results'),
+    fileSection: document.getElementById('lab-file-section'),
+    filesList: document.getElementById('lab-file-results'),
+    jsonInspector: document.getElementById('lab-json-inspector'),
+    fileTree: document.getElementById('lab-file-tree'),
+    editorLabel: document.getElementById('lab-editor-path'),
+    editor: document.getElementById('lab-editor'),
+    editorStatus: document.getElementById('lab-editor-status'),
+    taskTypeSelect: document.getElementById('lab-task-type'),
+    uncheckBtn: document.getElementById('lab-uncheck-btn'),
+    workerOutput: document.getElementById('lab-worker-log'),
+    gateLog: document.getElementById('lab-gate-log'),
+    handoffLog: document.getElementById('lab-handoff-log'),
+    amendmentBox: document.getElementById('lab-amendment-box'),
+    amendmentPaths: document.getElementById('lab-amendment-paths'),
+    amendmentOwner: document.getElementById('lab-amendment-owner'),
+    amendmentReason: document.getElementById('lab-amendment-reason'),
+    amendmentForm: document.getElementById('lab-amendment-form'),
+    downloadBundle: document.getElementById('lab-download-bundle'),
+    downloadManifest: document.getElementById('lab-download-manifest'),
+    inspectBtn: document.getElementById('lab-inspect-btn'),
+  };
+
+  let state;
+  let evaluateSequence = 0;
+
+  function createInitialState(taskType = 'code') {
+    const files = new Map(Object.entries(INITIAL_FILES));
+    return {
+      taskId: 'T-01',
+      taskType,
+      gitBaseCommit: BASE_COMMIT,
+      commitSha: BASE_COMMIT,
+      commitCounter: 0,
+      declaredScope: ['package.json', 'src/', 'test/'],
+      approvedAmendments: [],
+      requiredChecks: [{ check_id: 'test', command: 'npm test' }],
+      files,
+      baseFiles: new Map(Object.entries(INITIAL_FILES)),
+      committedChangedPaths: new Set(),
+      lastCheckedSubstantiveTasks: maskCheckboxes(files.get(TASKS_FILE)),
+      selectedPath: 'src/greet.js',
+      checkRuns: [],
+      workerLog: 'Click "Run Check (Worker)" to execute test/greet.js in an isolated ES-module Web Worker.',
+      gateEvent: null,
+      handoffEvent: null,
+      latestBundle: null,
+      latestManifest: null,
+      latestResult: null,
+    };
+  }
+
+  function computeChangedPaths() {
+    const changed = new Set(state.committedChangedPaths);
+    const allPaths = new Set([...state.baseFiles.keys(), ...state.files.keys()]);
+    for (const path of allPaths) {
+      const current = state.files.get(path);
+      const base = state.baseFiles.get(path);
+      if (current === base) continue;
+      if (path === TASKS_FILE && current !== undefined && base !== undefined) {
+        if (maskCheckboxes(current) === maskCheckboxes(base)) continue;
+      }
+      changed.add(path);
+    }
+    return [...changed].sort(compareText);
+  }
+
+  function currentBinding() {
+    return {
+      schema_version: 1,
+      tasks_file: TASKS_FILE,
+      task_id: state.taskId,
+      task_type: state.taskType,
+      git_base_commit: state.gitBaseCommit,
+      declared_scope: [...state.declaredScope].sort(compareText),
+      approved_scope_amendments: state.approvedAmendments.map((a) => ({ ...a, paths: [...a.paths] })),
+      required_checks: state.requiredChecks,
+    };
+  }
+
+  async function buildObservation() {
+    const binding = currentBinding();
+    const changedPaths = computeChangedPaths();
+    const scope = effectiveScope(binding);
+    const tasksMd = state.files.get(TASKS_FILE) ?? '';
+    let taskChecked = false;
+    const maskedTasks = maskCheckboxes(tasksMd, (id, isChecked) => {
+      if (id === state.taskId) taskChecked = isChecked;
+    });
+
+    const watchedPaths = new Set([TASKS_FILE, ...changedPaths]);
+    for (const path of state.files.keys()) {
+      if (isInScope(path, scope)) watchedPaths.add(path);
+    }
+
+    const fileHashes = await Promise.all([...watchedPaths].sort(compareText).map(async (path) => {
+      const text = state.files.get(path);
+      if (text === undefined) {
+        return { path, sha256: null, mode: null };
+      }
+      const digest = await sha256Hex(text);
+      if (path === TASKS_FILE) {
+        const maskedDigest = await sha256Hex(maskedTasks);
+        return { path, sha256: digest, mode: '100644', comparison_sha256: maskedDigest };
+      }
+      return { path, sha256: digest, mode: '100644' };
+    }));
+
+    return {
+      commit_sha: state.commitSha,
+      working_tree_file_hashes: fileHashes,
+      changed_paths: changedPaths,
+      task_checked: taskChecked,
+    };
+  }
+
+  function renderFileTree() {
+    const binding = currentBinding();
+    const scope = effectiveScope(binding);
+    const changedSet = new Set(computeChangedPaths());
+    const paths = [...state.files.keys()].sort(compareText);
+    const items = paths.map((path) => {
+      const btn = el('button', undefined, `tree-file${path === state.selectedPath ? ' active' : ''}`, {
+        type: 'button',
+        'data-path': path,
+      });
+      const inScope = path === TASKS_FILE || isInScope(path, scope);
+      const isChanged = changedSet.has(path);
+      const dotTone = !inScope ? 'bad' : isChanged ? 'warn' : 'good';
+      btn.append(el('span', undefined, `fixture-dot ${dotTone}`), el('code', path));
+      if (!inScope) btn.append(el('span', 'unscoped', 'tree-tag tree-tag-bad'));
+      else if (isChanged) btn.append(el('span', 'edited', 'tree-tag tree-tag-warn'));
+      btn.addEventListener('click', () => {
+        state.selectedPath = path;
+        syncEditor();
+        renderFileTree();
+      });
+      return btn;
+    });
+    dom.fileTree.replaceChildren(...items);
+  }
+
+  function syncEditor() {
+    const content = state.files.get(state.selectedPath) ?? '';
+    dom.editorLabel.textContent = state.selectedPath;
+    if (dom.editor.value !== content) dom.editor.value = content;
+    const isReadonly = state.selectedPath === 'package.json';
+    dom.editor.readOnly = isReadonly;
+    dom.editorStatus.textContent = isReadonly
+      ? 'Read-only policy manifest (npm test -> node test/greet.js).'
+      : 'Live edits re-hash via Web Crypto SHA-256 and recompute the verdict immediately.';
+  }
+
+  function renderControls(result) {
+    const tasksMd = state.files.get(TASKS_FILE) ?? '';
+    let isChecked = false;
+    maskCheckboxes(tasksMd, (id, checked) => {
+      if (id === state.taskId) isChecked = checked;
+    });
+    dom.uncheckBtn.hidden = !isChecked;
+    dom.taskTypeSelect.value = state.taskType;
+
+    dom.workerOutput.textContent = state.workerLog;
+
+    if (state.gateEvent) {
+      dom.gateLog.dataset.tone = state.gateEvent.allowed ? 'good' : 'bad';
+      dom.gateLog.textContent = state.gateEvent.text;
+    } else {
+      dom.gateLog.dataset.tone = 'neutral';
+      dom.gateLog.textContent = 'Kiro PreToolUse gate ready. Click "Try Kiro [x] Gate" to test checkbox completion.';
+    }
+
+    if (state.handoffEvent) {
+      dom.handoffLog.dataset.tone = state.handoffEvent.allowed ? 'good' : 'bad';
+      dom.handoffLog.textContent = JSON.stringify(state.handoffEvent.payload, null, 2);
+    } else {
+      dom.handoffLog.dataset.tone = 'neutral';
+      dom.handoffLog.textContent = 'Handoff T-01 -> T-02 waits for a VALID verdict before emitting a brief.';
+    }
+
+    const hasUnscoped = result.unscoped_paths.length > 0;
+    dom.amendmentBox.hidden = !hasUnscoped;
+    if (hasUnscoped) {
+      const chips = result.unscoped_paths.map((path) => el('code', path, 'chip chip-bad'));
+      dom.amendmentPaths.replaceChildren(...chips);
+    } else {
+      dom.amendmentPaths.replaceChildren();
+    }
+  }
+
+  async function refreshEvaluation() {
+    const seq = ++evaluateSequence;
+    const binding = currentBinding();
+    const obs = await buildObservation();
+    if (seq !== evaluateSequence) return;
+
+    const rawManifest = { ...binding, ...obs };
+    const rawBundle = { ...binding, check_runs: state.checkRuns };
+    const manifest = parseManifest(rawManifest);
+    const bundle = parseEvidenceBundle(rawBundle);
+
+    const started = performance.now();
+    const result = verifyEvidence(bundle, manifest);
+    const elapsed = performance.now() - started;
+
+    state.latestBundle = bundle;
+    state.latestManifest = manifest;
+    state.latestResult = result;
+
+    const meta = VERDICT_META[result.verdict];
+    dom.verdictBanner.dataset.tone = meta.tone;
+    dom.verdictBanner.dataset.verdict = result.verdict;
+    dom.verdictTitle.textContent = result.verdict;
+    dom.verdictDesc.textContent = meta.summary;
+    dom.duration.textContent = `${elapsed.toFixed(2)} ms · local TS evaluator`;
+    dom.duration.hidden = false;
+
+    dom.taskDetails.replaceChildren(
+      detailRow('Task', `${result.task_id} · ${result.task_type} · ${result.task_checked ? 'Checked [x]' : 'Open [ ]'}`),
+      detailRow('Current HEAD', manifest.commit_sha, true),
+      detailRow('Task base', manifest.git_base_commit, true),
+    );
+
+    renderProvenanceGraph(dom.provenance, {
+      binding,
+      bundle,
+      manifest,
+      result,
+      gateEvent: state.gateEvent,
+      handoffEvent: state.handoffEvent,
+    });
+    renderScopePanel(dom.scope, binding, result);
+    renderCheckCards(dom.checks, result, bundle);
+    renderFileFindings(dom.filesList, dom.fileSection, result, manifest);
+    renderJsonInspector(dom.jsonInspector, bundle, manifest);
+    renderFileTree();
+    renderControls(result);
+
+    onVerdictChange?.('lab', result.verdict);
+  }
+
+  async function runWorkerCheck() {
+    const binding = currentBinding();
+    const before = await buildObservation();
+    const startedAt = new Date().toISOString();
+    const workerResult = await runTestInWorker(state.files);
+    const finishedAt = new Date().toISOString();
+    const after = await buildObservation();
+
+    state.lastCheckedSubstantiveTasks = maskCheckboxes(state.files.get(TASKS_FILE) ?? '');
+
+    const lines = [
+      `$ npm test  # node test/greet.js (ES-module Web Worker)`,
+      ...workerResult.logs,
+      ...workerResult.errors.map((err) => `ERR: ${err}`),
+      workerResult.executionError
+        ? `exit: null (${workerResult.signal}) — ${workerResult.executionError}`
+        : `exit: ${workerResult.exitCode}`,
+    ];
+    state.workerLog = lines.join('\n');
+
+    state.checkRuns.push({
+      ...before,
+      check_id: 'test',
+      command: 'npm test',
+      started_at: startedAt,
+      finished_at: finishedAt,
+      exit_code: workerResult.exitCode,
+      signal: workerResult.signal,
+      execution_error: workerResult.executionError,
+      approved_scope_amendments: binding.approved_scope_amendments,
+      after,
+      capture_error: null,
+    });
+
+    await refreshEvaluation();
+  }
+
+  async function triggerKiroGate() {
+    await refreshEvaluation();
+    const result = state.latestResult;
+    const currentTasks = state.files.get(TASKS_FILE) ?? '';
+    const currentSubstantive = maskCheckboxes(currentTasks);
+
+    if (currentSubstantive !== state.lastCheckedSubstantiveTasks) {
+      const msg = 'SpecCoven hook error: Save task text changes and rerun checks before marking a task complete';
+      state.gateEvent = { allowed: false, exitCode: 2, text: msg };
+      await refreshEvaluation();
+      return;
+    }
+
+    if (!isPassingVerdict(result.verdict)) {
+      state.gateEvent = {
+        allowed: false,
+        exitCode: 2,
+        text: `SpecCoven blocked T-01 (exit 2 — tasks.md unchanged):\n${JSON.stringify(result, null, 2)}`,
+      };
+      await refreshEvaluation();
+      return;
+    }
+
+    const updatedTasks = currentTasks.replace(/^- \[[ ]\] (1\. T-01 )/m, '- [x] $1');
+    state.files.set(TASKS_FILE, updatedTasks);
+    if (state.selectedPath === TASKS_FILE) syncEditor();
+    state.gateEvent = {
+      allowed: true,
+      exitCode: 0,
+      text: `SpecCoven allowed T-01: ${result.verdict} (exit 0 — updated tasks.md checkbox to [x] without staling check)`,
+    };
+    await refreshEvaluation();
+  }
+
+  async function triggerHandoff() {
+    await refreshEvaluation();
+    const result = state.latestResult;
+    if (result.verdict !== 'VALID') {
+      state.handoffEvent = { allowed: false, exitCode: 1, payload: result };
+    } else {
+      state.handoffEvent = {
+        allowed: true,
+        exitCode: 0,
+        payload: {
+          verdict: result.verdict,
+          handoff: {
+            from_task_id: 'T-01',
+            to_task_id: 'T-02',
+            source_commit_sha: state.latestManifest.commit_sha,
+            evidence_bundle: '.speccoven/out/T-01/evidence-bundle.json',
+            target_tasks_file: TASKS_FILE,
+          },
+        },
+      };
+    }
+    await refreshEvaluation();
+  }
+
+  async function sneakOneLineEdit() {
+    const current = state.files.get('src/greet.js') ?? INITIAL_FILES['src/greet.js'];
+    let next;
+    if (current.includes("'world'")) {
+      next = current.replace("'world'", "'friend'");
+    } else if (current.includes("'friend'")) {
+      next = current.replace("'friend'", "'neighbor'");
+    } else {
+      next = `${current.trimEnd()}\n// post-test tweak\n`;
+    }
+    state.files.set('src/greet.js', next);
+    state.selectedPath = 'src/greet.js';
+    syncEditor();
+    await refreshEvaluation();
+  }
+
+  async function addUnscopedFile() {
+    state.files.set('notes.txt', 'Scratch notes written outside declared_scope.\n');
+    state.selectedPath = 'notes.txt';
+    syncEditor();
+    await refreshEvaluation();
+  }
+
+  async function breakTest() {
+    const current = state.files.get('src/greet.js') ?? INITIAL_FILES['src/greet.js'];
+    const broken = current.includes('Hello, ')
+      ? current.replace('Hello, ', 'Howdy, ')
+      : "export function greet(name) {\n  return 'Howdy, ' + (name || 'world') + '!';\n}\n";
+    state.files.set('src/greet.js', broken);
+    state.selectedPath = 'src/greet.js';
+    syncEditor();
+    await runWorkerCheck();
+  }
+
+  async function simulateGitCommit() {
+    state.commitCounter += 1;
+    const digest = await sha256Hex(`${state.commitSha}:${state.commitCounter}:${computeChangedPaths().join(',')}`);
+    state.commitSha = digest.slice(0, 40);
+    for (const path of computeChangedPaths()) state.committedChangedPaths.add(path);
+    await refreshEvaluation();
+  }
+
+  function downloadJson(filename, payload) {
+    const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  dom.editor.addEventListener('input', () => {
+    if (dom.editor.readOnly) return;
+    state.files.set(state.selectedPath, dom.editor.value);
+    void refreshEvaluation();
+  });
+
+  dom.taskTypeSelect.addEventListener('change', async () => {
+    const nextType = dom.taskTypeSelect.value === 'verification' ? 'verification' : 'code';
+    state = createInitialState(nextType);
+    syncEditor();
+    await runWorkerCheck();
+  });
+
+  dom.uncheckBtn.addEventListener('click', () => {
+    const tasksMd = state.files.get(TASKS_FILE) ?? '';
+    state.files.set(TASKS_FILE, tasksMd.replace(/^- \[[xX]\] (1\. T-01 )/m, '- [ ] $1'));
+    if (state.selectedPath === TASKS_FILE) syncEditor();
+    void refreshEvaluation();
+  });
+
+  dom.amendmentForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const unscoped = state.latestResult?.unscoped_paths ?? [];
+    if (!unscoped.length) return;
+    const owner = dom.amendmentOwner.value.trim() || 'Spec owner';
+    const reason = dom.amendmentReason.value.trim() || 'Approve observed edit outside initial scope';
+    const nextIndex = state.approvedAmendments.length + 1;
+    state.approvedAmendments.push({
+      amendment_id: `A-${String(nextIndex).padStart(2, '0')}`,
+      paths: [...unscoped].sort(compareText),
+      approved_by: owner,
+      approved_at: new Date().toISOString(),
+      reason,
+    });
+    void refreshEvaluation();
+  });
+
+  dom.downloadBundle.addEventListener('click', () => {
+    if (state.latestBundle) downloadJson('evidence-bundle.json', state.latestBundle);
+  });
+
+  dom.downloadManifest.addEventListener('click', () => {
+    if (state.latestManifest) downloadJson('current-state-manifest.json', state.latestManifest);
+  });
+
+  dom.inspectBtn.addEventListener('click', () => {
+    if (state.latestBundle && state.latestManifest) {
+      onInspectPair?.(state.latestBundle, state.latestManifest, 'Live Specimen Lab export');
+    }
+  });
+
+  root.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-lab-action]');
+    if (!button) return;
+    const action = button.dataset.labAction;
+    if (action === 'run-check') void runWorkerCheck();
+    else if (action === 'sneak-edit') void sneakOneLineEdit();
+    else if (action === 'kiro-gate') void triggerKiroGate();
+    else if (action === 'add-unscoped') void addUnscopedFile();
+    else if (action === 'break-test') void breakTest();
+    else if (action === 'handoff') void triggerHandoff();
+    else if (action === 'bump-commit') void simulateGitCommit();
+    else if (action === 'reset-lab') {
+      state = createInitialState(state.taskType);
+      syncEditor();
+      void runWorkerCheck();
+    }
+  });
+
+  state = createInitialState('code');
+  syncEditor();
+  renderFileTree();
+  void runWorkerCheck();
+
+  return {
+    getCurrentVerdict: () => state.latestResult?.verdict ?? null,
+  };
+}

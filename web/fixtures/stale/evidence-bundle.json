@@ -3,7 +3,7 @@
   "tasks_file": ".kiro/specs/demo/tasks.md",
   "task_id": "T-01",
   "task_type": "code",
-  "git_base_commit": "b2f0ca905795582d950f9e05f66d42b7f0af099c",
+  "git_base_commit": "a3ba000bf8453351086776cd63f58c919194e79c",
   "declared_scope": [
     "package.json",
     "src/",
@@ -18,7 +18,7 @@
   ],
   "check_runs": [
     {
-      "commit_sha": "8f33adb33423df76377d2f37aae5d54f8889e275",
+      "commit_sha": "cd7b8c2e2611e340db9c88dc7886722a1adb882f",
       "working_tree_file_hashes": [
         {
           "path": ".kiro/specs/demo/tasks.md",
@@ -46,14 +46,14 @@
       "task_checked": false,
       "check_id": "test",
       "command": "npm test",
-      "started_at": "2026-11-28T23:19:08.788Z",
-      "finished_at": "2026-11-28T23:19:08.849Z",
+      "started_at": "2026-12-02T04:41:14.979Z",
+      "finished_at": "2026-12-02T04:41:15.164Z",
       "exit_code": 0,
       "signal": null,
       "execution_error": null,
       "approved_scope_amendments": [],
       "after": {
-        "commit_sha": "8f33adb33423df76377d2f37aae5d54f8889e275",
+        "commit_sha": "cd7b8c2e2611e340db9c88dc7886722a1adb882f",
         "working_tree_file_hashes": [
           {
             "path": ".kiro/specs/demo/tasks.md",

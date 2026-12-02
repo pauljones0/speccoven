@@ -9,6 +9,7 @@ import { verifyEvidence } from '../dist/core/verify.js';
 import { captureManifest } from '../dist/local/repository.js';
 
 const executable = fileURLToPath(new URL('../bin/speccoven.js', import.meta.url));
+const hookWrapper = fileURLToPath(new URL('../bin/kiro-hook.js', import.meta.url));
 const hookExecutable = fileURLToPath(new URL('../dist/local/kiro-hook.js', import.meta.url));
 const testOutput = fileURLToPath(new URL('../.speccoven/out/', import.meta.url));
 const tasksFile = '.kiro/specs/fixture/tasks.md';
@@ -326,4 +327,65 @@ test('a verification-only pass does not qualify for a handoff brief', (t) => {
   const result = repo.cli(['handoff', '--from', 'T-01', '--to', 'T-02'], 1).json;
   assert.equal(result.verdict, 'VERIFICATION_ONLY_PASS');
   assert.equal(result.handoff, undefined);
+});
+
+test('replay evaluates supplied bundle and manifest files identically outside a repository', (t) => {
+  const repo = fixture(t);
+  repo.run();
+  const snapshot = repo.cli(['snapshot', '--task', 'T-01']).json.current_state_manifest;
+  const outsideDir = mkdtempSync(join(testOutput, 'replay-outside-'));
+  t.after(() => rmSync(outsideDir, { recursive: true, force: true }));
+
+  const valid = repo.cli(['replay', '--bundle', join(repo.root, bundleFile), '--manifest', join(repo.root, snapshot)], 0, { cwd: outsideDir }).json;
+  assert.deepEqual(valid, repo.verify());
+
+  repo.write(sourceFile, editedSource);
+  repo.cli(['snapshot', '--task', 'T-01']);
+  const stale = repo.cli(['replay', '--bundle', join(repo.root, bundleFile), '--manifest', join(repo.root, snapshot)], 1, { cwd: outsideDir }).json;
+  assert.equal(stale.verdict, 'STALE_EVIDENCE');
+  assert.deepEqual(stale, repo.verify(1));
+
+  const missing = repo.cli(['replay', '--bundle', join(repo.root, 'missing.json'), '--manifest', join(repo.root, snapshot)], 2, { cwd: outsideDir }).json;
+  assert.equal(missing.verdict, 'INVALID_INPUT');
+});
+
+test('bin/kiro-hook.js handles IDE edit_file and write_file payloads fail-closed', (t) => {
+  const repo = fixture(t);
+  const runWrapper = (event, exit = 0) => {
+    const result = spawnSync(process.execPath, [hookWrapper], { cwd: repo.root, encoding: 'utf8', input: JSON.stringify(event) });
+    assert.equal(result.status, exit, result.stdout + result.stderr + String(result.error ?? ''));
+    return result;
+  };
+
+  repo.run();
+  repo.write(sourceFile, editedSource);
+  const saved = runWrapper({
+    hook_event_name: 'PostFileSave',
+    tool_input: { file_path: join(repo.root, sourceFile) },
+  });
+  assert.match(saved.stdout, /STALE_EVIDENCE/);
+
+  const ideEdit = {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'edit_file',
+    tool_input: {
+      file_path: join(repo.root, tasksFile),
+      old_str: '- [ ] 1. T-01',
+      new_str: '- [x] 1. T-01',
+    },
+  };
+  assert.match(runWrapper(ideEdit, 2).stderr, /SpecCoven blocked T-01:.*STALE_EVIDENCE/);
+
+  repo.run();
+  assert.match(runWrapper(ideEdit, 0).stdout, /SpecCoven allowed T-01: VALID/);
+
+  const ideWrite = {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'write_file',
+    tool_input: {
+      file_path: tasksFile,
+      content: repo.read(tasksFile).replace('- [ ] 1.', '- [x] 1.'),
+    },
+  };
+  assert.match(runWrapper(ideWrite, 0).stdout, /SpecCoven allowed T-01: VALID/);
 });

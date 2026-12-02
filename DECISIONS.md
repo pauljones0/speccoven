@@ -21,3 +21,13 @@ Keep `PostFileSave` as the trigger. Write its latest path and diagnostics to an 
 ## 2026-11-28 — Static browser build and host
 
 Use native browser modules and copy the CLI's compiled evidence and verification modules into the site. Browser verification uses the same code, with inputs from JSON selected through the file picker or loaded from the four published fixture pairs. GitHub Pages serves the static build from the public submission repository. [GitHub Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+
+## 2026-12-02 — Four-limb Frankenstein Chimera and sandbox boundary
+
+Stitch four disparate deterministic mechanisms onto the shared `verifyEvidence()` core:
+1. **Git plumbing forensics (CLI):** `ls-files -v` index-flag checks, `cat-file` blob checkbox masking, `run`/`verify`/`snapshot`/`handoff`, and bidirectional `speccoven replay --bundle --manifest`.
+2. **AI agent governance (Kiro hooks):** Fail-closed `bin/kiro-hook.js` wrapper supporting both Kiro CLI V3 (`str_replace`/`fs_write`) and Kiro IDE (`edit_file`/`write_file`) payloads.
+3. **Interactive Specimen Lab (Web Worker + Web Crypto):** Virtual repo executed inside an isolated ES-module Web Worker with strict CSP (`script-src 'self' blob:; worker-src 'self' blob:; style-src 'self'`) and SHA-256 DNA/chunk-diff visualization.
+4. **In-browser EARS property fuzzer + Forensic Verifier:** Seeded Web Crypto property runner (`P1`–`P5`) plus 5 CLI fixtures, SpecCoven dogfood index, drag-and-drop/paste upload, and full run history.
+
+**Trust boundary.** The Specimen Lab executes only editable virtual JS modules inside a local browser Web Worker for demonstration. The Forensic Verifier evaluates supplied JSON pairs deterministically without executing test commands or inspecting unseen local repositories.

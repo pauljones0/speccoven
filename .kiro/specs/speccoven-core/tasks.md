@@ -48,3 +48,18 @@ The [live spike transcript](../../../SPIKE_LOG.md) records the Phase 1 checks on
 - [x] 12. T-12 Deploy and exercise the Working App URL
   - `task_type: code`. After T-11, deploy the static app. From a clean browser session, run a built-in fixture, upload a real pair, toggle a file edit, and record the public URL in `SUBMISSION_CHECKLIST.md`.
   - _Requirements: 5.2, 5.3, 5.4, 5.5_
+
+## Phase 4 — Chimera Lab & Forensic Overhaul
+
+- [x] 13. T-13 Add standalone CLI replay, shared checkbox masking, and fail-closed Kiro hooks
+  - `task_type: code`. Export `maskCheckboxes` from `src/core/evidence.ts`, implement `speccoven replay --bundle --manifest`, add fail-closed `bin/kiro-hook.js` with IDE/CLI payload support, and add regression tests.
+  - _Requirements: 7.1, 7.2_
+- [x] 14. T-14 Build the Live Specimen Lab with isolated Web Worker execution
+  - `task_type: code`. After T-13, build the interactive virtual repo workspace with Web Worker check runs, Web Crypto SHA-256 hashing, simulated Kiro `[x]` and handoff gates, live scope amendment composer, and CLI export.
+  - _Requirements: 7.3_
+- [x] 15. T-15 Overhaul the Forensic Verifier with five fixtures, dogfood loader, and visual forensics
+  - `task_type: code`. After T-13, add the `missing` fixture, index SpecCoven's archived dogfood receipts in `build-web.mjs`, add drag-and-drop/paste inputs, render scope/amendment badges, Hash DNA diffing, full run history, and the SVG provenance graph.
+  - _Requirements: 7.4_
+- [x] 16. T-16 Add the browser EARS property fuzzer and verify the Chimera release
+  - `task_type: verification`. After T-14 and T-15, wire the seeded browser fuzzer (`P1`–`P5`), fix `SPIKE_LOG.md`, run all CLI/PBT/Chromium checks cleanly, and verify the live GitHub Pages deployment.
+  - _Requirements: 6.2, 7.5_

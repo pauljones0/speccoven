@@ -6,19 +6,23 @@
 | --- | --- |
 | Project name | SpecCoven |
 | Category | Frankenstein |
-| Elevator pitch | SpecCoven checks whether an AI agent’s test results still apply to the Git state it is about to mark complete. It names the changed files and blocks a stale handoff. |
-| Working App | [Receipt Verifier](https://pauljones0.github.io/speccoven/) |
+| Elevator pitch | A Frankenstein verification chimera stitching Git plumbing forensics, Kiro agent gates, Web Worker check runs, and browser EARS fuzzing to catch stale AI test evidence before `[x]` ships. |
+| Working App | [Chimera Lab & Forensic Verifier](https://pauljones0.github.io/speccoven/) |
 | Source | [Public MIT-licensed GitHub repo](https://github.com/pauljones0/speccoven) |
 | Public demo | YouTube URL pending recording and publication |
-| Built with | TypeScript, Node.js, Git, SHA-256, Kiro CLI, fast-check, GitHub Pages |
+| Built with | TypeScript, Node.js, Git Plumbing, SHA-256, Web Workers, Web Crypto API, SVG, Kiro CLI/Hooks, fast-check, GitHub Pages |
 
 ## Project description
 
-A coding agent can run tests, make one more edit, and check off its task with a pass from the previous version. The test result was real. Its connection to the code being handed off was lost.
+A coding agent can run tests, make one more edit, and check off its task `[x]` using a pass from the previous version. The test result was real. Its cryptographic link to the code being handed off was broken.
 
-SpecCoven records the required command, its exit result, the Git commit, and the SHA-256 of each watched file when a check runs. Before marking a task complete, it compares that evidence with the current state and checks whether edits fall within the task's declared scope or approved amendments. When a watched file has changed, it names the path and shows both hashes. One gated handoff issues the next task's brief only when the source task verifies as `VALID`.
+SpecCoven solves this as a **four-limb Frankenstein Chimera** powered by one shared, zero-LLM TypeScript evaluator:
+1. **Git Plumbing Forensics (CLI):** Audits Git index flags (`ls-files -v`), strips only recognized `[ ]`/`[x]` checkbox markers across Git blobs (`cat-file`), snapshots before/after SHA-256 digests around check runs, and supports standalone verification via `speccoven replay --bundle --manifest`.
+2. **AI Agent Governance (Kiro V3/IDE):** Fail-closed `bin/kiro-hook.js` gate blocking premature checkbox completion (`PreToolUse`, exit `2`) and exposing post-save hash drift (`PostFileSave`) across both Kiro CLI and Kiro IDE tool payloads.
+3. **Interactive Specimen Lab (ES-Module Web Worker + Web Crypto):** Edit virtual JS code directly in the browser, execute `test/greet.js` inside an isolated Web Worker, trigger Kiro's `[x]` gate and `T-01 → T-02` handoff live, approve append-only scope amendments, and export real receipts replayable in the CLI.
+4. **Forensic Verifier & In-Browser EARS Fuzzer:** Inspects 5 real CLI fixtures (`VALID`, `STALE_EVIDENCE`, `UNSCOPED_EDIT`, `MISSING_EVIDENCE`, `VERIFICATION_ONLY_PASS`), SpecCoven's own archived dogfood receipts, or dropped/pasted JSON with SHA-256 DNA strips, character-level hash diffs, and an SVG provenance timeline—plus a live seeded EARS property fuzzer (`P1`–`P5`).
 
-Open the Receipt Verifier and try the built-in example, or select a CLI receipt and its current-state manifest. The one-line edit switch changes a watched hash in memory and runs the verifier again. The CLI executes tests and captures the repository state. The browser checks the supplied pair locally using the same TypeScript evaluator. [Working App](https://pauljones0.github.io/speccoven/) · [CLI and browser workflow](https://github.com/pauljones0/speccoven#use-the-cli)
+**Trust boundary:** In **Forensic Verifier**, the browser strictly compares the two supplied JSON artifacts without executing commands or inspecting an unseen local repository. The **Live Specimen Lab** runs only editable virtual JS modules inside a local Web Worker for interactive demonstration. [Working App](https://pauljones0.github.io/speccoven/) · [CLI and browser workflow](https://github.com/pauljones0/speccoven#use-the-cli)
 
 ## How Kiro was used
 
@@ -30,11 +34,12 @@ Open the Receipt Verifier and try the built-in example, or select a CLI receipt 
 
 ## Judge quick check
 
-1. Open the Working App. The default pair should show `VALID`.
-2. Turn on **Simulate 1-line post-test edit**. Look for `STALE_EVIDENCE`, the changed path, and the recorded and compared hashes.
-3. Turn the switch off to restore `VALID`, or select the out-of-scope and verification-only fixtures to see the other verdicts.
+1. Open the Working App — it lands in **Live Specimen Lab** at `VALID` after running `test/greet.js` in an ES-module Web Worker.
+2. Click **2. Sneak 1-Line Edit** to see `STALE_EVIDENCE`, highlighted SHA-256 chunk diffs on `src/greet.js`, and **3. Try Kiro [x] Gate** blocking the checkbox (`exit 2`). Click **1. Run Check (Worker)** to restore `VALID`, pass the gate, and emit a `T-01 → T-02` handoff brief.
+3. Switch to **02 · Forensic Verifier** to inspect all 5 CLI fixtures, SpecCoven's 11 archived dogfood pairs (`phase-2/T-01`..`T-07` and `phase-4/T-13`..`T-16`), or uploaded/pasted pairs, and flip **Simulate 1-line post-test edit**.
+4. Switch to **03 · Invariant Fuzzer** and click **Run EARS Property Suite** to execute 1,250+ randomized EARS invariants live in <200 ms.
 
-The browser accepts real CLI exports through **Upload files**. The repository documents the local Kiro workflow and package test commands. The published app was exercised in incognito with a real T-08 pair. It reported `VALID`, `STALE_EVIDENCE` for `src/cli.ts`, then `VALID` again. [Published app acceptance](https://github.com/pauljones0/speccoven/blob/main/SPIKE_LOG.md#github-pages-acceptance)
+The browser accepts real CLI exports through **Upload / Paste**. The repository documents the local Kiro workflow and package test commands. The published app was exercised in incognito with a real T-08 pair. It reported `VALID`, `STALE_EVIDENCE` for `src/cli.ts`, then `VALID` again. [Published app acceptance](https://github.com/pauljones0/speccoven/blob/main/SPIKE_LOG.md#github-pages-acceptance)
 
 ## Before submitting
 

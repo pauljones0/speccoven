@@ -288,7 +288,7 @@ The demo switch changed the in-memory digest for `src/greet.js` from `af4e7da54e
 
 | Browser measurement | Samples | p95 | Maximum |
 | --- | ---: | ---: | ---: |
-+| Shared verifier, parsed fixture pair | 1,000 | 0.10 ms | 0.30 ms |
+| Shared verifier, parsed fixture pair | 1,000 | 0.10 ms | 0.30 ms |
 | Edit switch through updated result | 20 | 0.20 ms | 0.50 ms |
 
 The verifier samples include structural validation and comparison. Toggle samples also include the event handler, replacement hash when enabled, and result update. Timing is from the local Chrome 152 session on the Phase 1 machine, with the browser timer rounded to the nearest 0.1 ms. All samples met the 200 ms target.
@@ -306,3 +306,13 @@ Cloned the preserved Phase 2 fixture at `65217cd` into a disposable directory. T
 The four properties passed again. The compiled verifier reproduced `VALID` → `STALE_EVIDENCE` at `src/cli.ts` → `VALID` with the archived T-08 pair. The anonymous responses for the public index, app script, and both default fixture JSON files matched their checked-in SHA-256 digests. [Working App](https://pauljones0.github.io/speccoven/)
 
 The [recording walkthrough](DEMO_WALKTHROUGH.md) and [Devpost draft](DEVPOST_DRAFT.md) are ready for Phase 4.
+
+## 2026-12-02 — Phase 4 Chimera Lab & forensic overhaul
+
+Upgraded SpecCoven to close CLI/hook gaps and ship the 3-tab browser Chimera Lab:
+
+- Added `speccoven replay --bundle <file> --manifest <file>` (works inside or outside a Git repository) and exported `maskCheckboxes` from `src/core/evidence.ts` for shared browser use.
+- Added fail-closed `bin/kiro-hook.js` (`exit 2` when `dist/` is missing) and broadened `src/local/kiro-hook.ts` + `.kiro/hooks/speccoven.json` to handle both Kiro CLI V3 (`str_replace`, `fs_write`, `fs_append`) and Kiro IDE (`edit_file`, `write_file`) payloads.
+- Added a 5th CLI-generated fixture (`missing` -> `MISSING_EVIDENCE` on `FAILED` exit `1`) and indexed archived `.kiro/specs/speccoven-core/evidence/` dogfood pairs into `.speccoven/out/site/dogfood/index.json` during `npm run build:web`.
+- Rebuilt the static site with three workspaces under strict CSP (`script-src 'self' blob:; worker-src 'self' blob:; style-src 'self'`): **Live Specimen Lab** (editable virtual repo + ES-module Web Worker test execution + Web Crypto SHA-256 + Kiro `[x]` gate + scope amendments + `T-01 → T-02` handoff), **Forensic Verifier** (5 fixtures, dogfood loader, drag-and-drop/paste JSON, smart simulation target selector, Hash DNA + 4-hex chunk diffing, SVG provenance timeline, and collapsible raw JSON), and **Invariant Fuzzer** (`P1`–`P5`).
+- Verification results: `npm test` passed 20/20 tests; `npm run fixtures` verified all 5 verdicts; headless Chromium CDP exercised every Lab scenario, all 5 fixtures, dogfood `T-01`/`T-03`, hostile/reordered uploads, paste JSON, `P1`–`P5` fuzzer (`134.30 ms` eval / `163.70 ms` total for 1,250 cases), and 1440px/375px responsive widths with zero console, exception, CSP, or network errors.

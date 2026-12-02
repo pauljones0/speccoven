@@ -1,8 +1,13 @@
 # SpecCoven
 
-SpecCoven checks whether required tests passed on the Git and working-tree state you are about to mark complete. It reports the paths that drifted since a check ran and the edits that fall outside the task's approved scope. The browser Receipt Verifier applies the same rules to a receipt and a supplied current-state manifest.
+SpecCoven is a **Frankenstein verification chimera** for spec-driven AI coding workflows. It stitches together four distinct deterministic mechanisms onto one shared TypeScript evaluator (`verifyEvidence`) so an AI agent cannot check off `[x]` using stale test results or out-of-scope edits:
 
-Use the [browser Receipt Verifier](https://pauljones0.github.io/speccoven/) with one of four demo pairs or your own CLI exports. See the [live stale-evidence transcript](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike), the [Kiro spec](.kiro/specs/speccoven-core/requirements.md), and the [release plan](PLAN.md).
+1. **Git plumbing forensics (CLI):** Inspects Git index flags (`ls-files -v`), masks recognized task checkboxes across blobs (`cat-file`), hashes watched working-tree bytes with SHA-256, and replays bundles offline via `speccoven replay`.
+2. **Kiro V3 & IDE agent governance (`.kiro/`):** Fail-closed `bin/kiro-hook.js` wrapper for `PreToolUse` and `PostFileSave` hooks, EARS specifications, steering rules, and archived dogfood evidence pairs.
+3. **Interactive browser Specimen Lab (Web Workers + Web Crypto):** Live editable virtual repository where tests execute in an isolated ES-module Web Worker, hashes drift live, and Kiro `[x]` gates, scope amendments, and handoff gates run right in the browser.
+4. **Forensic Verifier & live EARS Fuzzer:** Audits CLI exports, five real fixture verdicts, and SpecCoven's own archived receipts with visual Hash DNA diffing and an SVG provenance graph—plus a live seeded property fuzzer running `P1`–`P5` in the browser.
+
+Try the [Chimera Lab & Forensic Verifier](https://pauljones0.github.io/speccoven/). See the [live stale-evidence transcript](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike), the [Kiro spec](.kiro/specs/speccoven-core/requirements.md), and the [release plan](PLAN.md).
 
 ## Use the CLI
 
@@ -37,13 +42,14 @@ Add a numbered entry such as `- [ ] 1. T-01 Implement the greeting` to `.kiro/sp
 speccoven run --task T-01 --cmd "npm test"
 speccoven verify --task T-01
 speccoven snapshot --task T-01
+speccoven replay --bundle evidence-bundle.json --manifest current-state-manifest.json
 ```
 
 Use `run` with a trusted local command that exactly matches the policy. Check output goes to stderr. The JSON result and receipt path go to stdout. The bundle records each attempt and its before/after observations under `.speccoven/out/T-01/evidence-bundle.json`. Leave `.speccoven/out/` untracked and keep the entire `.kiro/` directory in Git.
 
 `verify` exits `0` for `VALID` and `VERIFICATION_ONLY_PASS`, `1` for `STALE_EVIDENCE`, `MISSING_EVIDENCE`, or `UNSCOPED_EDIT`, and `2` for invalid inputs. A fresh check can pass for code already present at the task base. A verification task with fresh checks and zero task edits returns `VERIFICATION_ONLY_PASS`.
 
-`snapshot` exports the current Git and working-tree observation to `.speccoven/out/T-01/current-state-manifest.json`. Open that file and `evidence-bundle.json` in the browser verifier. The browser recomputes freshness and scope from the two supplied files. It does not rerun tests or inspect an unseen local repository. The edit switch replaces one watched hash with a synthetic SHA-256 in memory and compares again.
+`snapshot` exports the current Git and working-tree observation to `.speccoven/out/T-01/current-state-manifest.json`. Open that file and `evidence-bundle.json` in the **Forensic Verifier** tab (or verify both anywhere offline with `speccoven replay --bundle ... --manifest ...`). The Forensic Verifier recomputes freshness and scope from the two supplied files; it does not rerun tests or inspect an unseen local repository. The **Live Specimen Lab** tab executes only the editable virtual repository inside an isolated browser Web Worker for interactive demonstration.
 
 Scope auditing covers Git-reported committed, staged, unstaged, and nonignored untracked edits. The CLI hashes the exact bytes of watched regular files and rejects unsupported watched files, unresolved index conflicts, and Git index flags that can hide edits. The command and Git observations describe the sampled state. Evaluating whether a natural-language requirement is satisfied takes independent review.
 
