@@ -67,7 +67,7 @@ The [live spike transcript](../../../SPIKE_LOG.md) records the Phase 1 checks on
 ## Phase 5 — Kiro MCP Server & Ergonomic Policy CLI
 
 - [x] 17. T-17 Add `speccoven init`, `speccoven amend`, and the zero-dependency MCP server
-  - `task_type: code`. Implement atomic policy initialization and scope amendments in `src/local/policy.ts`, share action handlers via `src/local/actions.ts`, expose six NDJSON stdio MCP tools in `bin/speccoven-mcp.js`, and configure `.kiro/settings/mcp.json`.
+  - `task_type: code`. Implement atomic policy initialization and scope amendments in `src/local/policy.ts`, share action handlers via `src/local/actions.ts`, expose 7 NDJSON stdio MCP tools and 2 resources in `bin/speccoven-mcp.js` (`src/mcp.ts`), add SVG Forensic Seals (`src/core/seal.ts`) and PreToolUse shell/control-file guards (`src/local/kiro-hook.ts`), and configure `.kiro/settings/mcp.json`.
   - _Requirements: 8.1, 8.2, 8.3_
 - [x] 18. T-18 Verify MCP stdio protocol, `init`/`amend` integration, and live release
   - `task_type: verification`. After T-17, pass CLI + MCP integration tests, capture dogfood receipts under `.kiro/specs/speccoven-core/evidence/phase-5/`, verify browser parity, and redeploy to GitHub Pages.

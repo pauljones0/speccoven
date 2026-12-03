@@ -25,6 +25,9 @@ for (const name of ['index.html', 'styles.css', 'app.js', 'lab.js', 'pbt.js', 'u
 for (const name of ['evidence.js', 'verify.js', 'seal.js']) {
   cpSync(join('dist/core', name), join(output, 'core', name));
 }
+if (existsSync('docs/images/devpost-cover-1200x800.png')) {
+  cpSync('docs/images/devpost-cover-1200x800.png', join(output, 'og-cover.png'));
+}
 
 const taskTitles = existsSync(tasksFile) ? parseTaskTitles(readFileSync(tasksFile, 'utf8')) : new Map();
 const dogfoodEntries = [];

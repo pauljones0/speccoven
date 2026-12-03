@@ -42,7 +42,7 @@ When our agent edited `src/greet.js` after a clean test pass, Kiro CLI 3.7.1 tri
 That discovery led to three design shifts documented across `DECISIONS.md` and `SPIKE_LOG.md`:
 
 - **File-backed save channel + steering:** `PostFileSave` writes structured drift diagnostics to `.speccoven/out/last-save-report.json`, and `.kiro/steering/epistemic-rules.md` directs Kiro to inspect it before attempting `[x]`.
-- **Fail-closed `bin/kiro-hook.js` + in-process verification + shell guard:** Because compiled `dist/` stays out of Git, a clean checkout could silently skip missing compiled hooks—so `bin/kiro-hook.js` explicitly exits `2` if `dist/` is missing, runs `verifyTask` in-process instead of spawning one CLI process per task, and guards bash commands against `sed`/`>` tampering on `tasks.md` or receipts.
+- **Fail-closed `bin/kiro-hook.js` + in-process verification + control-plane guard:** Because compiled `dist/` stays out of Git, a clean checkout could silently skip missing compiled hooks—so `bin/kiro-hook.js` explicitly exits `2` if `dist/` is missing, runs `verifyTask` in-process instead of spawning one CLI process per task, blocks direct tool writes (`fs_write`/`write_file`/`str_replace`/`edit_file`) targeting `.speccoven/out/`, `task-policy.json`, or `.kiro/hooks/`, and blocks shell tampering (`sed`/`1>`/`>>`/`git checkout`)—verified live on `kiro-cli 3.8.1`.
 - **Zero-dependency NDJSON MCP Server (`.kiro/settings/mcp.json`):** Exposing `speccoven_list_tasks`, `speccoven_verify`, `speccoven_snapshot`, `speccoven_amend`, `speccoven_handoff`, `speccoven_replay`, `speccoven_last_save_report`, plus `speccoven://tasks` and `speccoven://last-save-report` natively over stdio gave Kiro first-class protocol visibility into save drift and approvals.
 
 ---
@@ -51,11 +51,13 @@ That discovery led to three design shifts documented across `DECISIONS.md` and `
 
 Rather than testing only on a toy repo, we wired `.kiro/specs/speccoven-core/task-policy.json` to govern SpecCoven's own build across Phases 2, 3, 4, and 5—archiving **14 verified receipt + manifest pairs** right inside `.kiro/specs/speccoven-core/evidence/` and exposing all 14 inside the live Forensic Verifier's **Dogfood** tab.
 
-Every EARS invariant—post-check byte drift (`P1`), zero-edit verification (`P2`), fresh rerun recovery (`P3`), append-only owner amendments (`P4`), and input-order parity (`P5`)—runs continuously both in Node (`fast-check`, 5,000 cases) and directly in the browser under Web Crypto.
+Every EARS invariant—post-check byte drift (`P1`), zero-edit verification (`P2`), fresh rerun recovery (`P3`), append-only owner amendments (`P4`), and input-order parity (`P5`)—runs continuously across **28 passing tests** (`23` CLI/hook/MCP/seal/symlink tests + `5,000` Node `fast-check` runs) and **1,250+ live browser cases** in under 200 ms under Web Crypto. *(Trust boundary: SpecCoven v1 binds evidence via deterministic SHA-256 content hashes rather than asymmetric CI signatures, which are scoped next via Sigstore/OIDC.)*
 
 ---
 
 ## Try SpecCoven Live (No Install Required)
 
+- **Suggested Hero Image:** `docs/images/devpost-cover-1200x800.png`
 - **Interactive Chimera Lab & Forensic Verifier:** https://pauljones0.github.io/speccoven/ *(Click **▶ Play Stale-Evidence Demo** on the default **Auth Guard** specimen to watch the 1-line `&&` → `||` regression trigger `STALE_EVIDENCE`, slam Kiro's `PreToolUse` gate at `exit 2`, and fail a forced Worker rerun cold.)*
+- **1-Click Preloaded `STALE_EVIDENCE` `#proof=` Permalink:** https://pauljones0.github.io/speccoven/#proof=z.7VXbbuQ2DP2VBZ-dGcm6-zv2qYvAoERq7J3xpZYnbRHMvxd2kiLddq_oQxfIm0GTPDrUOdQjPEAjK4jQPEJJHQ_YPvBS-mnc4yuWc2lzf2Fo4HDul-lYZk7liNe1uztdcaHjnnMYCJ7S256ggfd3Qr4E1j_mrTxNxFDBqV_biIXbNA1Dv0ID0ocslRTKoCZjskfB7JWWQVktjJCOpUSpoALidMGFqS1p2pp-gBnTGU98-FimESooSzpuuFzWI9xXgPO8TA8vBS0OPNLA41qg-XBfwcK_XvutX-o4nbfgI-yfTyy2NlDBdlIct8A4D-_24O2-ek5cruNz3c6nLR1-H6ffpuXcj6d2XZj3Ubcdlo6fms64dt80-tJhbSw0ELS20nnjUAj2mil7S4HQZ2uU8MQkU6rZGm8VqyzYuVBb5a1GHYJ0UMGw3VQDUgir9RP_GZe-TGP738Hcqr_YfXqHLxhRRp9IsDHCuNqmGFUdUyS22pigjUJpbFKkIyuLKnKUXttkHbIPydt_UHmFuQllm-ThY3kNmYNwUjL6hN4zZ6dT9skER8GlOqMykqJIjshTdjH6QCHZyN6rpDjkL0HuovwXTJGiTD4HwyKS0C4LZziyr50SwirpLXGyOXgRhK-tjEkZ4cg6gSGp3WefYO7ixPHE1G7Yz2LfzbiLlgmajJfC1bepvYKy4rIytbgZtha1vZP1nVDv67rRvtHuEGr1C1SQ-7Ev3RcTtdkS-fd-bfeV0IgKSn8a8QLNeL1ctn-crms_jS0vy7S8hL_iZcwrL9seezPimxF_NiPeKkg4r9eFX2v-dn-rYHh7m3_gbX7bAT__DjDeiETkco1sQ6RaKLJKBGKVyQVyFhUhm8hBGlXbrA2pKL3BiMJp_7_dAX8j_JmFcPsT
 - **MIT Source & Committed `.kiro/` Tree:** https://github.com/pauljones0/speccoven

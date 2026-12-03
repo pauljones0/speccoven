@@ -10,10 +10,11 @@
 | Field | Value |
 | --- | --- |
 | **Project name** | SpecCoven |
-| **Tagline** | Cryptographic proof that AI tests still match the code behind `[x]`. |
+| **Tagline** | Deterministic SHA-256 hash proof that AI tests still match the code behind `[x]`. |
 | **Category** | Frankenstein |
 | **Elevator pitch** | A Frankenstein verification chimera stitching Git plumbing forensics, fail-closed Kiro hooks & MCP, an isolated Web Worker specimen lab, self-verifying SVG seals, and an in-browser EARS fuzzer onto one zero-LLM TypeScript core so agents can't ship stale tests. |
 | **Working App URL** | [Chimera Lab & Forensic Verifier](https://pauljones0.github.io/speccoven/) |
+| **1-Click `#proof=` Demo Link** | [Preloaded Auth Guard `STALE_EVIDENCE` diff](https://pauljones0.github.io/speccoven/#proof=z.7VXbbuQ2DP2VBZ-dGcm6-zv2qYvAoERq7J3xpZYnbRHMvxd2kiLddq_oQxfIm0GTPDrUOdQjPEAjK4jQPEJJHQ_YPvBS-mnc4yuWc2lzf2Fo4HDul-lYZk7liNe1uztdcaHjnnMYCJ7S256ggfd3Qr4E1j_mrTxNxFDBqV_biIXbNA1Dv0ID0ocslRTKoCZjskfB7JWWQVktjJCOpUSpoALidMGFqS1p2pp-gBnTGU98-FimESooSzpuuFzWI9xXgPO8TA8vBS0OPNLA41qg-XBfwcK_XvutX-o4nbfgI-yfTyy2NlDBdlIct8A4D-_24O2-ek5cruNz3c6nLR1-H6ffpuXcj6d2XZj3Ubcdlo6fms64dt80-tJhbSw0ELS20nnjUAj2mil7S4HQZ2uU8MQkU6rZGm8VqyzYuVBb5a1GHYJ0UMGw3VQDUgir9RP_GZe-TGP738Hcqr_YfXqHLxhRRp9IsDHCuNqmGFUdUyS22pigjUJpbFKkIyuLKnKUXttkHbIPydt_UHmFuQllm-ThY3kNmYNwUjL6hN4zZ6dT9skER8GlOqMykqJIjshTdjH6QCHZyN6rpDjkL0HuovwXTJGiTD4HwyKS0C4LZziyr50SwirpLXGyOXgRhK-tjEkZ4cg6gSGp3WefYO7ixPHE1G7Yz2LfzbiLlgmajJfC1bepvYKy4rIytbgZtha1vZP1nVDv67rRvtHuEGr1C1SQ-7Ev3RcTtdkS-fd-bfeV0IgKSn8a8QLNeL1ctn-crms_jS0vy7S8hL_iZcwrL9seezPimxF_NiPeKkg4r9eFX2v-dn-rYHh7m3_gbX7bAT__DjDeiETkco1sQ6RaKLJKBGKVyQVyFhUhm8hBGlXbrA2pKL3BiMJp_7_dAX8j_JmFcPsT) |
 | **GitHub Repository (MIT)** | [pauljones0/speccoven](https://github.com/pauljones0/speccoven) |
 | **Public Demo Video (<3 min)** | YouTube URL pending Stage 4 ElevenLabs-voiced 1080p production ([Walkthrough script](DEMO_WALKTHROUGH.md)) |
 | **Built with** | `TypeScript`, `Node.js`, `Git`, `SHA-256`, `MCP`, `Web Workers`, `Web Crypto API`, `SVG`, `fast-check`, `Kiro`, `GitHub Pages` |
@@ -24,18 +25,18 @@
 
 An AI coding agent runs your test suite—all 4 billing authorization assertions pass in 12 milliseconds. Before marking its task complete, the agent cleans up one line in `src/auth.js`, changing `&&` to `||` so any viewer with MFA passes an admin-only check. Seconds later, it opens `.kiro/specs/.../tasks.md` and flips `[ ]` to `[x]`.
 
-The green test log in chat was real. No LLM hallucinated stdout. Its cryptographic bond to the bytes now sitting on disk had quietly broken—and every downstream task handoff from `T-01` to `T-02` inherits that false certainty unless verification is bound byte-for-byte to the codebase and blocked *at the tool boundary* before `[x]` lands.
+The green test log in chat was real. No LLM hallucinated stdout. Its SHA-256 content bond to the bytes now sitting on disk had quietly broken—and every downstream task handoff from `T-01` to `T-02` inherits that false certainty unless verification is bound byte-for-byte to the codebase and blocked *at the tool boundary* before `[x]` lands.
 
 ---
 
 ## What It Does
 
-SpecCoven is a deterministic verification circuit breaker and forensic workbench powered by **zero LLM tokens** and **zero runtime npm dependencies**. Before an agent marks `[x]` or hands off a task, SpecCoven proves whether every required check exited `0` cleanly on the *exact* Git `HEAD`, working-tree SHA-256 digests, and declared/amended scope currently on disk:
+SpecCoven is a deterministic verification gate and forensic workbench powered by **zero LLM tokens** and **zero runtime npm dependencies**. Before an agent marks `[x]` or hands off a task, SpecCoven proves whether every required check exited `0` cleanly on the *exact* Git `HEAD`, working-tree SHA-256 digests, and declared/amended scope currently on disk:
 
 - **Limb 1 — Git Plumbing Forensics CLI (`init`, `amend`, `run`, `verify`, `snapshot`, `seal`, `handoff`, `replay`):** Audits `git ls-files -v` against hidden `--assume-unchanged` / `--skip-worktree` flags, masks only `- [ ] N. T-XX` checkboxes across Git blobs (`git cat-file`), verifies pre/post-check stability, and replays exported artifacts anywhere offline.
-- **Limb 2 — Fail-Closed Kiro Hooks & Zero-Dep MCP Server:** Intercepts Kiro CLI (`str_replace`, `fs_write`, `fs_append`) and IDE (`edit_file`, `write_file`) checkbox edits *in-process*, blocks shell tampering (`execute_bash`, `bash`, `shell` running `sed` or `>` against `tasks.md`/`.speccoven/out/`), writes post-save drift to `.speccoven/out/last-save-report.json`, and exposes 7 tools + 2 MCP resources over NDJSON stdio.
+- **Limb 2 — Fail-Closed Kiro Hooks & Zero-Dep MCP Server:** Intercepts Kiro CLI (`str_replace`, `fs_write`, `fs_append`) and IDE (`edit_file`, `write_file`) checkbox edits and direct control-file writes (`.speccoven/out/`, `task-policy.json`, `.kiro/hooks/`) *in-process*, blocks shell tampering (`execute_bash`, `bash`, `shell` running `sed`, `1>`/`>>` redirection, or `git checkout`/`restore`), canonicalizes symlinked working directories, writes post-save drift to `.speccoven/out/last-save-report.json`, and exposes 7 tools + 2 MCP resources over NDJSON stdio.
 - **Limb 3 — In-Browser Specimen Lab (ES-Module Web Worker + Web Crypto):** Lets anyone edit virtual code (`Auth Guard`, `Discount Cap`, `Greeting`), run real assertions in a sandboxed Blob Worker, sneak post-test bugs, watch Kiro's `PreToolUse` gate block `[x]` at `exit 2`, and force a rerun that unmasks the latent security failure.
-- **Limb 4 — Self-Verifying SVG Seals, `#proof=` Permalinks & EARS Fuzzer:** Exports portable `.svg` verdict seals carrying canonical `<metadata id="speccoven-proof">` payloads (drop the image back into Tab 2 or run `speccoven replay --seal`), compressed zero-backend `#proof=` links, 5 CLI fixtures, 14 archived SpecCoven dogfood pairs, and a live 5-property browser EARS fuzzer running in under 200 ms.
+- **Limb 4 — Self-Verifying SVG Seals, `#proof=` Permalinks & EARS Fuzzer:** Exports portable `.svg` verdict seals carrying canonical `<metadata id="speccoven-proof">` SHA-256 content payloads (drop the image back into Tab 2 or run `speccoven replay --seal`), compressed zero-backend `#proof=` links (`~952 B–1.06 KB`), 5 CLI fixtures, 14 archived SpecCoven dogfood pairs, and a live 5-property browser EARS fuzzer running in under 200 ms. *(Honest trust boundary: v1 binds evidence via deterministic SHA-256 content hashes across AI tool boundaries—not asymmetric CI/KMS signatures or OS-kernel sandboxing, which are scoped under What's Next.)*
 
 ---
 
@@ -53,16 +54,16 @@ SpecCoven is a deterministic verification circuit breaker and forensic workbench
 1. **Headless Kiro CLI 3.7.1 swallowed `PostFileSave` stdout:** In Phase 2 live acceptance testing (`SPIKE_LOG.md`), Kiro surfaced `PreToolUse` `exit 2` blocks clearly but discarded `PostFileSave` text even with non-zero exits. We pivoted cleanly: `PostFileSave` writes `.speccoven/out/last-save-report.json`, steering rules instruct Kiro to read it, and `speccoven_last_save_report` + `speccoven://last-save-report` expose it natively via MCP.
 2. **Stopping shell & Git-index evasion without breaking checkbox completion:** Toggling `[ ]` → `[x]` mutates `tasks.md` itself, while ignoring `tasks.md` altogether would let agents rewrite acceptance criteria silently. We solved this with shared `maskCheckboxes()` normalization across base/`HEAD`/staged blobs, `git ls-files -v` flag checks, and a `PreToolUse` shell matcher blocking `sed`/redirection on managed task and receipt files.
 3. **Byte-identical CLI/browser execution under strict CSP:** Running user-edited JS specs safely without `unsafe-eval` or a backend meant synthesizing an ES-module Blob Worker with an inline `node:assert/strict` shim, rewriting relative ES imports dynamically, and feeding the resulting observations into the exact compiled `verify.js` and `seal.js` used on the command line.
-4. **Hitting `< 200 ms` browser PBT & avoiding `CompressionStream` deadlocks:** Naive per-trial Web Crypto hashing exceeded `200 ms`, so we pre-hashed a deterministic byte/bit-flip corpus (`Promise.all`), dropping 1,250 browser evaluations to **96.20 ms eval / 112.40 ms total**. During final hardening, our Chromium test also caught a classic `TransformStream` backpressure deadlock in `#proof=` encoding when writing before reading; replacing it with `new Response(new Blob([bytes]).stream().pipeThrough(...))` fixed compression cleanly (`~1.06 KB` URLs).
+4. **Hitting `< 200 ms` browser PBT & avoiding `CompressionStream` deadlocks:** Naive per-trial Web Crypto hashing exceeded `200 ms`, so we pre-hashed a deterministic byte/bit-flip corpus (`Promise.all`), dropping 1,250 browser evaluations to **96.20 ms eval / 112.40 ms total**. During final hardening, our Chromium test also caught a classic `TransformStream` backpressure deadlock in `#proof=` encoding when writing before reading; replacing it with `new Response(new Blob([bytes]).stream().pipeThrough(...))` fixed compression cleanly (`~952 B–1.06 KB` URLs).
 
 ---
 
 ## Accomplishments That We're Proud Of
 
-- **27 / 27 passing tests** (`22` CLI / Kiro hook / shell guard / seal / symlink / MCP stdio tests + `5` `fast-check` properties generating **5,000 randomized cases** in Node).
+- **28 / 28 passing tests** (`23` CLI / Kiro hook / shell & direct-write guard / seal / symlink / MCP stdio tests + `5` `fast-check` properties generating **5,000 randomized cases** in Node).
 - **Sub-millisecond core speed:** **0.00985 ms** median core evaluation (`SPIKE_LOG.md`), **33.71 ms** CLI median, and **96.20 ms** across 1,250 live browser EARS invariant runs—with **0 LLM tokens** and **0 runtime dependencies**.
 - **Self-verifying dogfood archive:** SpecCoven verified **14 of its own tasks** across Phases 2, 3, 4, and 5 and archived the paired receipts and manifests inside `.kiro/specs/speccoven-core/evidence/`.
-- **Real Kiro V3 live block + recovery:** Captured an authentic Kiro CLI 3.7.1 agent editing `src/greet.js`, inspecting `.speccoven/out/last-save-report.json`, attempting `str_replace` `[x]` prematurely (`exit 2` blocked), rerunning checks, and succeeding on retry (`SPIKE_LOG.md`).
+- **Real `kiro-cli 3.8.1` + `3.7.1` live captures:** Captured an authentic `kiro-cli 3.8.1` agent hitting `PreToolUse` `exit 2` refusal (`STALE_EVIDENCE` on `src/auth.js` `&&`→`||`, keeping `tasks.md` at `- [ ]`), building on Phase 2 `Kiro CLI 3.7.1` block-and-recovery acceptance (`SPIKE_LOG.md`).
 
 ---
 
@@ -94,7 +95,15 @@ SpecCoven is a deterministic verification circuit breaker and forensic workbench
 
 ## Judge Quick Check
 
-1. Open [the Working App](https://pauljones0.github.io/speccoven/) — lands in **01 · Live Specimen Lab** on **Auth Guard (`src/auth.js`)**.
-2. Click **`▶ Play Stale-Evidence Demo`** (or click **`2. Sneak AI Bug`** → **`3. Try Kiro [x] Gate`** → **`1. Run Check`** to watch `&&`→`||` trigger `STALE_EVIDENCE`, slam Kiro's gate at `exit 2`, fail the forced Worker rerun with `SECURITY: viewer granted billing delete`, then recover and hand off `T-01 → T-02`).
-3. Click **`Export Seal (.svg)`** (or try **`Shell sed Cheat`** and **`Live Kiro MCP Wiretap`**), switch to **02 · Forensic Verifier**, inspect all **5 CLI fixtures** + **14 archived Dogfood pairs**, or drop the exported `.svg` seal / open a `#proof=` URL to re-verify zero-backend.
-4. Switch to **03 · Invariant Fuzzer** and click **`Run EARS Property Suite`** to run 1,250–5,000 EARS cases live in `<200 ms`.
+1. **Instant 1-click zero-install proof:** Open the [preloaded Auth Guard `STALE_EVIDENCE` `#proof=` link](https://pauljones0.github.io/speccoven/#proof=z.7VXbbuQ2DP2VBZ-dGcm6-zv2qYvAoERq7J3xpZYnbRHMvxd2kiLddq_oQxfIm0GTPDrUOdQjPEAjK4jQPEJJHQ_YPvBS-mnc4yuWc2lzf2Fo4HDul-lYZk7liNe1uztdcaHjnnMYCJ7S256ggfd3Qr4E1j_mrTxNxFDBqV_biIXbNA1Dv0ID0ocslRTKoCZjskfB7JWWQVktjJCOpUSpoALidMGFqS1p2pp-gBnTGU98-FimESooSzpuuFzWI9xXgPO8TA8vBS0OPNLA41qg-XBfwcK_XvutX-o4nbfgI-yfTyy2NlDBdlIct8A4D-_24O2-ek5cruNz3c6nLR1-H6ffpuXcj6d2XZj3Ubcdlo6fms64dt80-tJhbSw0ELS20nnjUAj2mil7S4HQZ2uU8MQkU6rZGm8VqyzYuVBb5a1GHYJ0UMGw3VQDUgir9RP_GZe-TGP738Hcqr_YfXqHLxhRRp9IsDHCuNqmGFUdUyS22pigjUJpbFKkIyuLKnKUXttkHbIPydt_UHmFuQllm-ThY3kNmYNwUjL6hN4zZ6dT9skER8GlOqMykqJIjshTdjH6QCHZyN6rpDjkL0HuovwXTJGiTD4HwyKS0C4LZziyr50SwirpLXGyOXgRhK-tjEkZ4cg6gSGp3WefYO7ixPHE1G7Yz2LfzbiLlgmajJfC1bepvYKy4rIytbgZtha1vZP1nVDv67rRvtHuEGr1C1SQ-7Ev3RcTtdkS-fd-bfeV0IgKSn8a8QLNeL1ctn-crms_jS0vy7S8hL_iZcwrL9seezPimxF_NiPeKkg4r9eFX2v-dn-rYHh7m3_gbX7bAT__DjDeiETkco1sQ6RaKLJKBGKVyQVyFhUhm8hBGlXbrA2pKL3BiMJp_7_dAX8j_JmFcPsT) to land straight in **02 · Forensic Verifier** inspecting the `&&` → `||` `src/auth.js` SHA-256 mismatch (`STALE_EVIDENCE`) with zero clicks.
+2. Open [the Working App](https://pauljones0.github.io/speccoven/) — lands in **01 · Live Specimen Lab** on **Auth Guard (`src/auth.js`)**.
+3. Click **`▶ Play Stale-Evidence Demo`** (or click **`2. Sneak AI Bug`** → **`3. Try Kiro [x] Gate`** → **`1. Run Check`** to watch `&&`→`||` trigger `STALE_EVIDENCE`, slam Kiro's gate at `exit 2`, fail the forced Worker rerun with `SECURITY: viewer granted billing delete`, then recover and hand off `T-01 → T-02`).
+4. Click **`Export Seal (.svg)`** (or try **`Shell sed Cheat`** and **`Simulated Kiro MCP Wiretap Preview`**), switch to **02 · Forensic Verifier**, inspect all **5 CLI fixtures** + **14 archived Dogfood pairs**, or drop the exported `.svg` seal / open a `#proof=` URL to re-verify zero-backend.
+5. Switch to **03 · Invariant Fuzzer** and click **`Run EARS Property Suite`** to run 1,250–5,000 EARS cases live in `<200 ms`.
+
+## Gallery Assets Ready for Upload
+
+- **Cover (`1200×800`):** `docs/images/devpost-cover-1200x800.png`
+- **Slide 1 (Lab):** `docs/images/chimera-lab.png`
+- **Slide 2 (Verifier):** `docs/images/forensic-verifier.png`
+- **YouTube Custom Thumbnail (`1280×720`):** `docs/images/youtube-thumbnail-1280x720.png`

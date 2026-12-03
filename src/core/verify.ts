@@ -258,3 +258,58 @@ export function evaluateHandoffGate(
     },
   };
 }
+
+export interface ShellGuardDecision {
+  allowed: boolean;
+  exit_code: number;
+  message: string;
+}
+
+/**
+ * Pure shell tampering guard shared between Kiro PreToolUse hooks and the browser Specimen Lab.
+ */
+export function evaluateShellGuard(
+  rawCommand: string,
+  extraManagedTaskPaths: readonly string[] = [],
+): ShellGuardDecision {
+  const cmd = rawCommand.trim();
+  if (!cmd) return { allowed: true, exit_code: 0, message: '' };
+
+  const targetsManagedTask =
+    extraManagedTaskPaths.some((file) => cmd.includes(file))
+    || /(?:^|[\s"'=/])\.kiro\/specs\/[^/\s"']+\/tasks\.md\b/.test(cmd)
+    || /(?:^|[\s"'=/])\.kiro\/specs\/[^/\s"']+\/task-policy\.json\b/.test(cmd)
+    || /(?:^|[\s"'=/])\.kiro\/hooks(?:\/|\b)/.test(cmd)
+    || (/\bcd\s+[^\s;&|]*\.kiro\/(?:specs|hooks)/.test(cmd) && /\b(?:tasks\.md|task-policy\.json|hooks?)\b/.test(cmd));
+
+  const targetsEvidence =
+    cmd.includes('.speccoven/out/')
+    || /(?:^|[\s"'=/])\.speccoven\/out\b/.test(cmd)
+    || /\bevidence-bundle\.json\b/.test(cmd)
+    || /\bcurrent-state-manifest\.json\b/.test(cmd)
+    || /\btask-policy\.json\b/.test(cmd);
+
+  if (!targetsManagedTask && !targetsEvidence) {
+    return { allowed: true, exit_code: 0, message: '' };
+  }
+
+  const withoutSafeStderr = cmd
+    .replace(/(?:^|\s)[12]>&[12](?=\s|$|[;|&])/g, '')
+    .replace(/(?:^|\s)2>\/dev\/null\b/g, '');
+  const mutatingVerb =
+    /\b(sed|perl|awk|tee|mv|cp|rm|truncate|chmod|dd|patch|python3?|ruby|ed|touch|mkdir)\b|\bnode\s+(?:-[ep]|--eval|--print)\b/.test(
+      withoutSafeStderr,
+    );
+  const redirection = /(?<!-)>>?/.test(withoutSafeStderr);
+  const isInlineWrite = /\b(git\s+(?:checkout|restore|reset|clean)\b|printf\b|echo\b)/.test(withoutSafeStderr);
+
+  if (mutatingVerb || redirection || isInlineWrite) {
+    return {
+      allowed: false,
+      exit_code: 2,
+      message:
+        'SpecCoven blocked shell tampering against managed task, policy, hook, or evidence files. Use Kiro Edit on tasks.md after running speccoven run/verify.',
+    };
+  }
+  return { allowed: true, exit_code: 0, message: '' };
+}

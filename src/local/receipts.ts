@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { EvidenceInputError, outputDirectory } from '../core/evidence.js';
 import type { CurrentManifest, EvidenceBundle } from '../core/evidence.js';
-import { readJson, readOptionalFile, requirePlainPath } from './repository.js';
+import { readJson, readOptionalFile } from './repository.js';
 
 export function receiptPath(taskId: string): string {
   return `${outputDirectory}/${taskId}/evidence-bundle.json`;
@@ -94,15 +94,19 @@ export function writeSealSvg(root: string, taskId: string, svg: string, explicit
   let displayPath: string;
   if (explicitOutPath) {
     const parent = dirname(explicitOutPath);
-    if (!lstatSync(parent, { throwIfNoEntry: false })) {
+    const parentStat = lstatSync(parent, { throwIfNoEntry: false });
+    if (!parentStat) {
       throw new EvidenceInputError(`Seal output directory ${JSON.stringify(parent)} does not exist`);
     }
-    requirePlainPath(parent);
+    const canonicalParent = realpathSync(parent);
+    if (!lstatSync(canonicalParent).isDirectory()) {
+      throw new EvidenceInputError(`Seal output directory ${JSON.stringify(parent)} is not a directory`);
+    }
     const existing = lstatSync(explicitOutPath, { throwIfNoEntry: false });
     if (existing?.isSymbolicLink() || (existing && !existing.isFile())) {
       throw new EvidenceInputError(`Unsupported output path ${JSON.stringify(explicitOutPath)}`);
     }
-    directory = parent;
+    directory = canonicalParent;
     filename = explicitOutPath.slice(parent.length).replace(/^[/\\]+/, '');
     displayPath = explicitOutPath;
   } else {

@@ -10,7 +10,7 @@
 [![LLM Tokens: 0](https://img.shields.io/badge/LLM_tokens-0-blueviolet)](SPIKE_LOG.md)
 [![MCP: 7 tools · 2 resources](https://img.shields.io/badge/MCP-7_tools_%2B_2_resources-orange)](.kiro/settings/mcp.json)
 
-[**Try Live Chimera Lab →**](https://pauljones0.github.io/speccoven/) · [30-Second Try-It](#30-second-try-it) · [Chimera Architecture](#architecture) · [Kiro EARS Spec](.kiro/specs/speccoven-core/requirements.md) · [SPIKE_LOG](SPIKE_LOG.md)
+[**Try Live Chimera Lab →**](https://pauljones0.github.io/speccoven/) · [**1-Click Stale Auth Proof →**](https://pauljones0.github.io/speccoven/#proof=z.7VXbbuQ2DP2VBZ-dGcm6-zv2qYvAoERq7J3xpZYnbRHMvxd2kiLddq_oQxfIm0GTPDrUOdQjPEAjK4jQPEJJHQ_YPvBS-mnc4yuWc2lzf2Fo4HDul-lYZk7liNe1uztdcaHjnnMYCJ7S256ggfd3Qr4E1j_mrTxNxFDBqV_biIXbNA1Dv0ID0ocslRTKoCZjskfB7JWWQVktjJCOpUSpoALidMGFqS1p2pp-gBnTGU98-FimESooSzpuuFzWI9xXgPO8TA8vBS0OPNLA41qg-XBfwcK_XvutX-o4nbfgI-yfTyy2NlDBdlIct8A4D-_24O2-ek5cruNz3c6nLR1-H6ffpuXcj6d2XZj3Ubcdlo6fms64dt80-tJhbSw0ELS20nnjUAj2mil7S4HQZ2uU8MQkU6rZGm8VqyzYuVBb5a1GHYJ0UMGw3VQDUgir9RP_GZe-TGP738Hcqr_YfXqHLxhRRp9IsDHCuNqmGFUdUyS22pigjUJpbFKkIyuLKnKUXttkHbIPydt_UHmFuQllm-ThY3kNmYNwUjL6hN4zZ6dT9skER8GlOqMykqJIjshTdjH6QCHZyN6rpDjkL0HuovwXTJGiTD4HwyKS0C4LZziyr50SwirpLXGyOXgRhK-tjEkZ4cg6gSGp3WefYO7ixPHE1G7Yz2LfzbiLlgmajJfC1bepvYKy4rIytbgZtha1vZP1nVDv67rRvtHuEGr1C1SQ-7Ev3RcTtdkS-fd-bfeV0IgKSn8a8QLNeL1ctn-crms_jS0vy7S8hL_iZcwrL9seezPimxF_NiPeKkg4r9eFX2v-dn-rYHh7m3_gbX7bAT__DjDeiETkco1sQ6RaKLJKBGKVyQVyFhUhm8hBGlXbrA2pKL3BiMJp_7_dAX8j_JmFcPsT) · [30-Second Try-It](#30-second-try-it) · [Chimera Architecture](#architecture) · [Kiro EARS Spec](.kiro/specs/speccoven-core/requirements.md) · [SPIKE_LOG](SPIKE_LOG.md)
 
 An AI coding agent can run tests, tweak one line of auth or pricing code afterward, and check off `[x]` using a passing run from the *old* bytes. **SpecCoven** is a **Frankenstein verification chimera** built for Kiroween 2026 that stitches four deterministic limbs onto one zero-LLM TypeScript evaluator (`verifyEvidence` + `seal.ts`) so stale passes, shell bypasses, and out-of-scope edits fail closed before completion or handoff.
 
@@ -33,12 +33,12 @@ An AI coding agent can run tests, tweak one line of auth or pricing code afterwa
 
 | Metric | Measured Result | Source |
 | --- | --- | --- |
-| **Test suite** | **27 / 27 passing** (`22` CLI / Hook / MCP / Seal tests + `5` EARS properties) | [`test/cli.test.mjs`](test/cli.test.mjs), [`properties.test.mjs`](.kiro/specs/speccoven-core/properties.test.mjs) |
+| **Test suite** | **28 / 28 passing** (`23` CLI / Hook / Shell / MCP / Seal / Symlink tests + `5` EARS properties) | [`test/cli.test.mjs`](test/cli.test.mjs), [`properties.test.mjs`](.kiro/specs/speccoven-core/properties.test.mjs) |
 | **Property-based fuzzing** | **5,000** Node `fast-check` runs (`P1`–`P5`) + **1,250–5,000** browser runs (**96.20 ms** eval / **112.40 ms** wall for 1,250 cases) | [`properties.test.mjs`](.kiro/specs/speccoven-core/properties.test.mjs), [`web/pbt.js`](web/pbt.js) |
-| **Evaluator latency** | **0.00985 ms** median / **0.40 ms** max core (`n=5,000`); **33.71 ms** CLI p50 | [`SPIKE_LOG.md`](SPIKE_LOG.md#measured-runtime) |
+| **Evaluator latency** | **0.00985 ms** median / **0.40 ms** max core (`n=5,000`); **33.71 ms** CLI p50 | [`SPIKE_LOG.md`](SPIKE_LOG.md#verification-timing) |
 | **Footprint** | **0** runtime npm deps, **0** LLM tokens, **0** verifier network calls | [`package.json`](package.json) |
 | **Kiro surface** | **8** EARS reqs, **2** steering files, **2** hooks (file + shell bypass guard), **7** MCP tools + **2** resources, **14** dogfood pairs | [`.kiro/`](.kiro/) |
-| **Portable proof** | **5** CLI fixtures + self-verifying `.svg` seals (`~12.3 KB`) + deflate-raw `#proof=` URLs (`~1.06 KB`) | [`src/core/seal.ts`](src/core/seal.ts) |
+| **Portable proof** | **5** CLI fixtures + self-verifying `.svg` seals (`~7.5–12.3 KB`, SHA-256 content proof) + deflate-raw `#proof=` URLs (`~952 B–1.06 KB`) | [`src/core/seal.ts`](src/core/seal.ts) |
 
 ---
 
@@ -60,13 +60,13 @@ flowchart LR
   CORE --> OUT
 ```
 
-**Trust boundary:** In **02 · Forensic Verifier**, the browser strictly recomputes freshness and scope from the supplied JSON / `.svg` seal / `#proof=` inputs without executing tests or reading any local repository. In **01 · Live Specimen Lab**, virtual test suites (`src/auth.js`, `src/pricing.js`, `src/greet.js`) run inside an isolated ES-module Web Worker under strict CSP (`script-src 'self' blob:; worker-src 'self' blob:; style-src 'self'`).
+**Honest trust boundary:** In **02 · Forensic Verifier**, the browser strictly recomputes freshness and scope from the supplied JSON / `.svg` seal / `#proof=` inputs without executing tests or reading any local repository. In **01 · Live Specimen Lab**, virtual test suites (`src/auth.js`, `src/pricing.js`, `src/greet.js`) run inside an isolated ES-module Web Worker under strict CSP (`script-src 'self' blob:; worker-src 'self' blob:; style-src 'self'`), with a **Simulated Kiro MCP Wiretap Preview** showing valid JSON-RPC 2.0 envelopes. SpecCoven v1 binds evidence via deterministic **SHA-256 content hashes** (not asymmetric cryptographic signatures—Sigstore/OIDC signing is scoped in `What's Next`) and enforces agent tool boundaries (`str_replace`, `fs_write`, `edit_file`, `execute_bash`/`bash`/`shell`) rather than claiming kernel-level OS sandboxing.
 
 ---
 
 ## 30-Second Try-It
 
-**Option A — Zero install in your browser:** Open [**pauljones0.github.io/speccoven**](https://pauljones0.github.io/speccoven/) and click **`▶ Play Stale-Evidence Demo`** on the default **Auth Guard (`src/auth.js`)** specimen: watch a 1-line `&&` → `||` edit trigger `STALE_EVIDENCE`, slam Kiro's `PreToolUse` gate at `exit 2`, and fail a forced Web Worker rerun (`ERR: SECURITY: viewer granted billing delete`).
+**Option A — Zero install in your browser:** Open [**pauljones0.github.io/speccoven**](https://pauljones0.github.io/speccoven/) and click **`▶ Play Stale-Evidence Demo`** on the default **Auth Guard (`src/auth.js`)** specimen: watch a 1-line `&&` → `||` edit trigger `STALE_EVIDENCE`, slam Kiro's `PreToolUse` gate at `exit 2`, and fail a forced Web Worker rerun (`ERR: SECURITY: viewer granted billing delete`). Or open the pre-loaded [**1-click `STALE_EVIDENCE` `#proof=` snapshot**](https://pauljones0.github.io/speccoven/#proof=z.7VXbbuQ2DP2VBZ-dGcm6-zv2qYvAoERq7J3xpZYnbRHMvxd2kiLddq_oQxfIm0GTPDrUOdQjPEAjK4jQPEJJHQ_YPvBS-mnc4yuWc2lzf2Fo4HDul-lYZk7liNe1uztdcaHjnnMYCJ7S256ggfd3Qr4E1j_mrTxNxFDBqV_biIXbNA1Dv0ID0ocslRTKoCZjskfB7JWWQVktjJCOpUSpoALidMGFqS1p2pp-gBnTGU98-FimESooSzpuuFzWI9xXgPO8TA8vBS0OPNLA41qg-XBfwcK_XvutX-o4nbfgI-yfTyy2NlDBdlIct8A4D-_24O2-ek5cruNz3c6nLR1-H6ffpuXcj6d2XZj3Ubcdlo6fms64dt80-tJhbSw0ELS20nnjUAj2mil7S4HQZ2uU8MQkU6rZGm8VqyzYuVBb5a1GHYJ0UMGw3VQDUgir9RP_GZe-TGP738Hcqr_YfXqHLxhRRp9IsDHCuNqmGFUdUyS22pigjUJpbFKkIyuLKnKUXttkHbIPydt_UHmFuQllm-ThY3kNmYNwUjL6hN4zZ6dT9skER8GlOqMykqJIjshTdjH6QCHZyN6rpDjkL0HuovwXTJGiTD4HwyKS0C4LZziyr50SwirpLXGyOXgRhK-tjEkZ4cg6gSGp3WefYO7ixPHE1G7Yz2LfzbiLlgmajJfC1bepvYKy4rIytbgZtha1vZP1nVDv67rRvtHuEGr1C1SQ-7Ev3RcTtdkS-fd-bfeV0IgKSn8a8QLNeL1ctn-crms_jS0vy7S8hL_iZcwrL9seezPimxF_NiPeKkg4r9eFX2v-dn-rYHh7m3_gbX7bAT__DjDeiETkco1sQ6RaKLJKBGKVyQVyFhUhm8hBGlXbrA2pKL3BiMJp_7_dAX8j_JmFcPsT) directly in **Forensic Verifier** with zero clicks.
 
 **Option B — Replay a shipped CLI fixture offline in Node (>= 22):**
 
@@ -112,7 +112,7 @@ Scope auditing covers committed, staged, unstaged, and nonignored untracked chan
 
 Open this built checkout (`npm test`) in Kiro CLI V3 or Kiro IDE:
 
-- **Fail-closed `PreToolUse` gate ([`.kiro/hooks/speccoven.json`](.kiro/hooks/speccoven.json), [`bin/kiro-hook.js`](bin/kiro-hook.js)):** Verifies `[x]` transitions on `.kiro/specs/*/tasks.md` across CLI (`str_replace`, `fs_write`, `fs_append`) and IDE (`edit_file`, `write_file`) tools **in-process**, plus blocks shell tampering (`execute_bash`, `bash`, `shell`) such as `sed -i` or output redirection against managed task lists or `.speccoven/out/`. Exits `2` if `dist/` is missing.
+- **Fail-closed `PreToolUse` gate ([`.kiro/hooks/speccoven.json`](.kiro/hooks/speccoven.json), [`bin/kiro-hook.js`](bin/kiro-hook.js)):** Verifies `[x]` transitions on `.kiro/specs/*/tasks.md` across CLI (`str_replace`, `fs_write`, `fs_append`) and IDE (`edit_file`, `write_file`) tools **in-process**, rejects direct tool writes (`fs_write`/`write_file`/`str_replace`/`edit_file`/`fs_append`) targeting `.speccoven/out/` receipts, `task-policy.json`, or `.kiro/hooks/`, and blocks shell tampering (`execute_bash`, `bash`, `shell`) such as `sed -i`, `1>`/`>>` redirection, or `git checkout`/`restore` against managed task lists or receipts (also canonicalizing symlinked `cwd` paths). Verified live on `kiro-cli 3.8.1` (`SPIKE_LOG.md`). Exits `2` if `dist/` is missing.
 - **`PostFileSave` drift report & Steering:** Writes `.speccoven/out/last-save-report.json` with drift/scope findings paired with [`epistemic-rules.md`](.kiro/steering/epistemic-rules.md) (`always`) and [`security-and-csp.md`](.kiro/steering/security-and-csp.md) (`fileMatch: "web/**"`).
 - **Zero-dep NDJSON stdio MCP server ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json), [`src/mcp.ts`](src/mcp.ts)):** Exposes 7 tools (`speccoven_list_tasks`, `speccoven_verify`, `speccoven_snapshot`, `speccoven_amend`, `speccoven_handoff`, `speccoven_replay` [JSON pair or `.svg` seal], `speccoven_last_save_report`) and 2 MCP resources (`speccoven://tasks`, `speccoven://last-save-report`).
 - **Dogfood & Properties:** Run `npm run test:properties` for the 5 `fast-check` properties (`5,000` cases). Browse all 14 archived self-verification pairs across Phases 2, 3, 4, and 5 in [`.kiro/specs/speccoven-core/evidence/`](.kiro/specs/speccoven-core/evidence/) or load them in the live **Forensic Verifier → Dogfood** tab.

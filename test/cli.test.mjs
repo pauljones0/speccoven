@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -611,4 +611,55 @@ test('init rejects cross-spec duplicate task IDs and supports tab indentation an
   const helpRes = spawnSync(process.execPath, [executable, 'verify', '-h'], { cwd: repo.root, encoding: 'utf8' });
   assert.equal(helpRes.status, 0);
   assert.match(helpRes.stdout, /speccoven seal/);
+});
+
+test('hook rejects direct tool forgery on receipts/policies/hooks, 1> redirection, and symlinked cwd', (t) => {
+  const repo = fixture(t);
+  repo.run();
+
+  // Direct file-tool forgery attempts must exit 2
+  for (const protectedPath of [bundleFile, policyFile, '.kiro/hooks/speccoven.json']) {
+    repo.hook({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'fs_write',
+      tool_input: { path: protectedPath, text: '{}' },
+    }, 2);
+  }
+
+  // Shell bypasses using 1> redirection or node -e against policy/receipts must exit 2
+  repo.hook({
+    hook_event_name: 'PreToolUse',
+    tool_name: 'execute_bash',
+    tool_input: { command: `cat /dev/null 1>${tasksFile}` },
+  }, 2);
+  repo.hook({
+    hook_event_name: 'PreToolUse',
+    tool_name: 'execute_bash',
+    tool_input: { command: `node -e "console.log(1)" > ${policyFile}` },
+  }, 2);
+
+  // Symlinked workspace cwd still resolves to the repository root and blocks stale [x]
+  repo.write('src/greet.js', editedSource);
+  const symParent = mkdtempSync(join(testOutput, 'sym-hook-'));
+  t.after(() => rmSync(symParent, { recursive: true, force: true }));
+  const linkedRepo = join(symParent, 'repo-link');
+  symlinkSync(repo.root, linkedRepo);
+  const hookBin = join(process.cwd(), 'bin/kiro-hook.js');
+  const payload = JSON.stringify({
+    hook_event_name: 'PreToolUse',
+    tool_name: 'str_replace',
+    tool_input: { path: tasksFile, old_str: '- [ ] 1. T-01', new_str: '- [x] 1. T-01' },
+  });
+  const symRes = spawnSync(process.execPath, [hookBin], { cwd: linkedRepo, input: payload, encoding: 'utf8' });
+  assert.equal(symRes.status, 2);
+
+  // speccoven seal --out works when parent directory traverses a symlink (while rejecting symlinked file targets)
+  repo.write('src/greet.js', originalSource);
+  repo.run();
+  const outViaSym = join(symParent, 'seal-dir');
+  mkdirSync(join(symParent, 'real-dir'));
+  symlinkSync(join(symParent, 'real-dir'), outViaSym);
+  const sealedOut = repo.cli(['seal', '--task', 'T-01', '--out', join(outViaSym, 'my-seal.svg')]).json;
+  assert.equal(sealedOut.verdict, 'VALID');
+  assert.ok(existsSync(join(symParent, 'real-dir', 'my-seal.svg')));
 });

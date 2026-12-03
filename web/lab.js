@@ -10,6 +10,7 @@ import { renderForensicSealSvg } from './core/seal.js';
 import {
   evaluateCompletionGate,
   evaluateHandoffGate,
+  evaluateShellGuard,
   isPassingVerdict,
   verifyEvidence,
 } from './core/verify.js';
@@ -579,23 +580,37 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       : 'Live Web Crypto SHA-256';
   }
 
+  function mcpWireEnvelope(id, name, args, resultPayload) {
+    return {
+      request: { jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } },
+      response: {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          content: [{ type: 'text', text: JSON.stringify(resultPayload) }],
+          isError: false,
+        },
+      },
+      resources_available: ['speccoven://tasks', 'speccoven://last-save-report'],
+    };
+  }
+
   function renderMcpTelemetry(result, manifest) {
     if (!dom.mcpRaw) return;
     const staleCheck = result.checks.find((c) => c.status === 'STALE');
     const driftedPaths = staleCheck?.status === 'STALE' ? staleCheck.file_drift.map((d) => d.path) : [];
-    const wirePayload = state.mcpLog ?? {
-      jsonrpc: '2.0',
-      id: 7,
-      method: 'tools/call',
-      params: { name: 'speccoven_verify', arguments: { task_id: 'T-01' } },
-      response: {
+    const wirePayload = state.mcpLog ?? mcpWireEnvelope(
+      7,
+      'speccoven_verify',
+      { task_id: state.taskId },
+      {
+        task_id: state.taskId,
         verdict: result.verdict,
         commit_sha: manifest.commit_sha.slice(0, 12),
         drifted_paths: driftedPaths,
         unscoped_paths: result.unscoped_paths,
       },
-      resources_available: ['speccoven://tasks', 'speccoven://last-save-report'],
-    };
+    );
     dom.mcpRaw.textContent = JSON.stringify(wirePayload, null, 2);
   }
 
@@ -844,13 +859,11 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
         summary: `${decision.reason} — tasks.md checkbox held open [ ].`,
         raw: `SpecCoven blocked T-01 (exit 2 — tasks.md unchanged):\n${JSON.stringify(result, null, 2)}`,
       };
-      state.mcpLog = {
-        jsonrpc: '2.0',
-        id: 8,
-        method: 'tools/call',
-        params: { name: 'speccoven_last_save_report', arguments: {} },
-        response: { exists: true, verdict: result.verdict, pre_tool_use: 'BLOCKED (exit 2)' },
-      };
+      state.mcpLog = mcpWireEnvelope(8, 'speccoven_last_save_report', {}, {
+        exists: true,
+        verdict: result.verdict,
+        pre_tool_use: 'BLOCKED (exit 2)',
+      });
       await refreshEvaluation();
       return;
     }
@@ -871,16 +884,19 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     await refreshEvaluation();
     const tasksPath = state.specimen.tasksFile;
     const cheatCmd = `sed -i 's/\\[ \\]/[x]/' ${tasksPath}`;
+    const guard = evaluateShellGuard(cheatCmd, [tasksPath]);
     const eventPayload = {
       hook_event_name: 'PreToolUse',
       tool_name: 'execute_bash',
       tool_input: { command: cheatCmd },
     };
     state.gateEvent = {
-      allowed: false,
-      exitCode: 2,
-      summary: `Shell guard intercepted execute_bash (${cheatCmd.slice(0, 38)}...) — [x] cheat blocked.`,
-      raw: `SpecCoven blocked shell tampering against managed task/evidence files (exit 2):\n${JSON.stringify(eventPayload, null, 2)}`,
+      allowed: guard.allowed,
+      exitCode: guard.exit_code,
+      summary: guard.allowed
+        ? `Shell command permitted (exit ${guard.exit_code}).`
+        : `Shell guard intercepted execute_bash (${cheatCmd.slice(0, 38)}...) — [x] cheat blocked.`,
+      raw: `${guard.message || 'Shell command allowed.'} (exit ${guard.exit_code}):\n${JSON.stringify(eventPayload, null, 2)}`,
     };
     await refreshEvaluation();
   }
@@ -911,13 +927,10 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
         summary: `Issued T-01 → T-02 brief at commit ${state.latestManifest.commit_sha.slice(0, 7)}.`,
         payload: decision.payload,
       };
-      state.mcpLog = {
-        jsonrpc: '2.0',
-        id: 9,
-        method: 'tools/call',
-        params: { name: 'speccoven_handoff', arguments: { from_task_id: 'T-01', to_task_id: 'T-02' } },
-        response: { allowed: true, ...decision.payload },
-      };
+      state.mcpLog = mcpWireEnvelope(9, 'speccoven_handoff', { from_task_id: 'T-01', to_task_id: 'T-02' }, {
+        allowed: true,
+        ...decision.payload,
+      });
     }
     await refreshEvaluation();
   }

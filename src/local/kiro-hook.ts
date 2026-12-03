@@ -1,7 +1,7 @@
-import { lstatSync, readFileSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { EvidenceInputError, maskCheckboxes, outputDirectory } from '../core/evidence.js';
-import { evaluateCompletionGate, isPassingVerdict } from '../core/verify.js';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { EvidenceInputError, isGeneratedOutput, maskCheckboxes, policyFilename } from '../core/evidence.js';
+import { evaluateCompletionGate, evaluateShellGuard, isPassingVerdict } from '../core/verify.js';
 import type { VerificationResult } from '../core/verify.js';
 import { verifyTask } from './actions.js';
 import { receiptPath, writeSaveReport } from './receipts.js';
@@ -29,9 +29,22 @@ type HookEvent = {
   file_path?: string;
 };
 
+function canonicalizeExistingAncestors(targetAbs: string): string {
+  const trailing: string[] = [];
+  let cursor = targetAbs;
+  while (cursor !== dirname(cursor) && !lstatSync(cursor, { throwIfNoEntry: false })) {
+    trailing.unshift(basename(cursor));
+    cursor = dirname(cursor);
+  }
+  const base = lstatSync(cursor, { throwIfNoEntry: false }) ? realpathSync(cursor) : cursor;
+  return trailing.length ? join(base, ...trailing) : base;
+}
+
 function repositoryPath(root: string, path: string | undefined): string | undefined {
   if (typeof path !== 'string' || !path) throw new Error('Missing Kiro file path');
-  const candidate = relative(root, resolve(process.cwd(), path));
+  const cwd = realpathSync(process.cwd());
+  const absTarget = canonicalizeExistingAncestors(resolve(cwd, path));
+  const candidate = relative(root, absTarget);
   if (!candidate || isAbsolute(candidate) || candidate === '..' || candidate.startsWith(`..${sep}`)) return undefined;
   return candidate.split(sep).join('/');
 }
@@ -87,30 +100,22 @@ function taskList(markdown: string): { masked: string; checked: Set<string> } {
 
 function gateShellTool(root: string, event: HookEvent): number {
   const rawCmd = event.tool_input?.command ?? event.tool_input?.cmd ?? '';
-  const cmd = rawCmd.trim();
-  if (!cmd) return 0;
-
   const managedTasks = readTaskBindings(root).map((b) => b.tasks_file);
-  const targetsManagedTask = managedTasks.some((file) => cmd.includes(file))
-    || /(?:^|[\s"'=/])\.kiro\/specs\/[^/\s"']+\/tasks\.md\b/.test(cmd);
-  const targetsEvidence = cmd.includes(`${outputDirectory}/`)
-    || /\bevidence-bundle\.json\b/.test(cmd);
-
-  if (!targetsManagedTask && !targetsEvidence) return 0;
-
-  // Allow pure SpecCoven invocations unless chained with mutating shell commands/redirections.
-  const withoutSafeStderr = cmd.replace(/(?:^|\s)[12]>&[12]/g, '').replace(/(?:^|\s)2>\/dev\/null\b/g, '');
-  const mutatingVerb = /\b(sed|perl|awk|tee|mv|cp|rm|truncate|chmod|python3?|node\s+-e|ruby|ed|touch|mkdir)\b/.test(withoutSafeStderr);
-  const redirection = /(?:^|[^0-9<>])>>?/.test(withoutSafeStderr);
-  const isInlineWrite = /\b(git\s+(?:checkout|restore|reset|clean)\b|printf\b|echo\b.*>)/.test(withoutSafeStderr);
-
-  if (mutatingVerb || redirection || isInlineWrite) {
-    console.error(
-      'SpecCoven blocked shell tampering against managed task/evidence files. Use Kiro Edit on tasks.md after running speccoven run/verify.',
-    );
-    return 2;
+  const decision = evaluateShellGuard(rawCmd, managedTasks);
+  if (!decision.allowed) {
+    console.error(decision.message);
+    return decision.exit_code;
   }
   return 0;
+}
+
+function isProtectedControlPath(repoPath: string): boolean {
+  return (
+    isGeneratedOutput(repoPath)
+    || repoPath === '.kiro/hooks'
+    || repoPath.startsWith('.kiro/hooks/')
+    || (repoPath.startsWith('.kiro/specs/') && repoPath.endsWith(`/${policyFilename}`))
+  );
 }
 
 function gateCompletion(root: string, event: HookEvent): number {
@@ -118,6 +123,10 @@ function gateCompletion(root: string, event: HookEvent): number {
     return gateShellTool(root, event);
   }
   const path = repositoryPath(root, event.tool_input?.path ?? event.tool_input?.file_path);
+  if (path && isProtectedControlPath(path)) {
+    console.error(`SpecCoven blocked direct tool modification of managed file ${path}. Use speccoven run/amend instead.`);
+    return 2;
+  }
   if (!path?.startsWith('.kiro/specs/') || !path.endsWith('/tasks.md')) return 0;
   const bindings = readTaskBindings(root).filter((entry) => entry.tasks_file === path);
   if (!bindings.length) return 0;

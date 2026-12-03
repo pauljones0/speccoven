@@ -392,7 +392,7 @@ async function loadInputs() {
       showIncomplete('Choose both JSON files or a Seal', 'Select, drop, or paste both JSON artifacts, or drop a self-verifying .svg Forensic Seal.');
       return;
     }
-    const label = uploadedLabels.bundle?.includes('.svg') ? `Forensic Seal (${uploadedLabels.bundle})` : 'Uploaded / pasted JSON';
+    const label = uploadedLabels.bundle?.toLowerCase().endsWith('.svg') ? `Forensic Seal (${uploadedLabels.bundle})` : 'Uploaded / pasted JSON';
     await loadCustomPair(uploadedRawBundle, uploadedRawManifest, label);
     return;
   }

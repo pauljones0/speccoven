@@ -6,7 +6,18 @@
     <meta name="description" content="SpecCoven Frankenstein Chimera Lab: Git forensics, Kiro agent gates & MCP, Web Worker test execution, self-verifying SVG seals, and zero-LLM SHA-256 verification.">
     <meta name="color-scheme" content="dark">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-    <link rel="icon" href="data:,">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="SpecCoven · Catch Stale AI Evidence Before [x] Ships">
+    <meta property="og:description" content="Four stitched verification limbs—Git forensics, Kiro hooks & 7-tool MCP, isolated Web Worker lab, and self-verifying SVG seals—on one zero-LLM TypeScript core.">
+    <meta property="og:url" content="https://pauljones0.github.io/speccoven/">
+    <meta property="og:image" content="https://pauljones0.github.io/speccoven/og-cover.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="800">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="SpecCoven · Catch Stale AI Evidence Before [x] Ships">
+    <meta name="twitter:description" content="Four stitched verification limbs—Git forensics, Kiro hooks & 7-tool MCP, Web Worker lab, and SVG seals—on one zero-LLM TypeScript core.">
+    <meta name="twitter:image" content="https://pauljones0.github.io/speccoven/og-cover.png">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23090710'/%3E%3Crect x='4' y='4' width='11' height='11' rx='3' fill='%2322d3ee'/%3E%3Crect x='17' y='17' width='11' height='11' rx='3' fill='%23e879f9'/%3E%3Cpath d='M13 13 L19 19 M11 19 L15 15 M17 17 L21 13' stroke='%23f3f1f8' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="./styles.css">
     <title>SpecCoven · Chimera Lab &amp; Forensic Verifier</title>
     <script type="module" src="./app.js"></script>
@@ -121,7 +132,7 @@
                 <div class="code-col">
                   <div class="editor-header">
                     <code id="lab-editor-path">src/auth.js</code>
-                    <span id="lab-editor-status" class="hint-inline">Live edits re-hash via Web Crypto SHA-256.</span>
+                    <span id="lab-editor-status" class="hint-inline">Live Web Crypto SHA-256</span>
                   </div>
                   <label class="sr-only" for="lab-editor">Selected file contents</label>
                   <textarea id="lab-editor" class="code-editor" spellcheck="false" rows="9"></textarea>
@@ -152,8 +163,8 @@
                   </details>
                 </div>
                 <details id="lab-mcp-details" class="terminal-span mcp-wiretap">
-                  <summary>Live Kiro MCP Wiretap (JSON-RPC 2.0 · specimen telemetry)</summary>
-                  <p class="mcp-caption">Mirrors <code>.kiro/settings/mcp.json</code> (<code>speccoven_verify</code>, <code>speccoven_last_save_report</code>, <code>speccoven_handoff</code>) under <code>.kiro/steering/epistemic-rules.md</code>.</p>
+                  <summary>Simulated Kiro MCP Wiretap Preview (JSON-RPC 2.0 · specimen telemetry)</summary>
+                  <p class="mcp-caption">Preview of <code>.kiro/settings/mcp.json</code> (<code>speccoven_verify</code>, <code>speccoven_last_save_report</code>, <code>speccoven_handoff</code>) wire format under <code>.kiro/steering/epistemic-rules.md</code>.</p>
                   <pre id="lab-mcp-raw" class="terminal-pre"></pre>
                 </details>
               </div>

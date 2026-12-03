@@ -146,7 +146,7 @@ function permuteWithIndex(items, order) {
   return copy;
 }
 
-property('P5 | EARS 6.2 | list order never alters verifyEvidence output', 26112805,
+property('P5 | EARS 5.7 | list order never alters verifyEvidence output', 26112805,
   fc.property(
     fileContents,
     fc.array(fc.nat(), { minLength: 4, maxLength: 16 }),

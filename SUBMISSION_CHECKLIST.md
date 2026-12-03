@@ -16,6 +16,7 @@
 - [x] Provide the public Working App URL. Incognito accepted a real upload and the toggle changed its verdict. [Working App](https://pauljones0.github.io/speccoven/)
 - [ ] Publish a public YouTube demo under three minutes. Use the [two-minute walkthrough](DEMO_WALKTHROUGH.md) for the stale CLI result, Kiro hook and handoff, live browser recomputation, and committed Kiro artifacts.
 - [x] Finish the local Kiro usage write-up with links to the spec, steering, hook behavior, property tests, and dogfood receipts. [Devpost draft](DEVPOST_DRAFT.md#how-kiro-was-used)
+- [x] Assemble copy-paste launch kit, custom Devpost cover (`1200×800`), YouTube thumbnail (`1280×720`), and 1-click `#proof=` judge link. [Final submission pack](docs/FINAL_SUBMISSION_PACK.md)
 - [ ] Add the project description, Working App URL, GitHub URL, YouTube URL, and Kiro usage write-up to the Frankenstein submission. Submit before the deadline.
 
 ## Bonuses

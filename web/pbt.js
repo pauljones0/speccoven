@@ -262,7 +262,7 @@ async function runSuite(seed, caseCount) {
     },
     {
       id: 'P5',
-      requirement: 'EARS 5.6 · 6.2',
+      requirement: 'EARS 5.6 · 5.7',
       title: 'File order invariance and fail-closed rejection of hostile inputs',
       runCase(trial, acc) {
         const { chosenIndices, manifest: before } = makeManifest(corpus, rng);

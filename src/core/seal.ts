@@ -52,6 +52,11 @@ function summarizeDrift(result: VerificationResult): string {
   if (result.verdict === 'UNSCOPED_EDIT' && result.unscoped_paths.length) {
     return `UNSCOPED: ${result.unscoped_paths.slice(0, 2).join(', ')}${result.unscoped_paths.length > 2 ? ' ...' : ''}`;
   }
+  const failed = result.checks.find((c) => c.status === 'FAILED' || c.status === 'NO_RUN' || c.status === 'UNSTABLE');
+  if (failed) {
+    const code = failed.status === 'FAILED' ? ` (exit ${failed.exit_code ?? failed.signal ?? 'err'})` : '';
+    return `CHECK ${failed.check_id}: ${failed.status}${code}`;
+  }
   const stale = result.checks.find((c) => c.status === 'STALE');
   if (stale && stale.status === 'STALE') {
     if (stale.file_drift.length) {
@@ -63,11 +68,6 @@ function summarizeDrift(result: VerificationResult): string {
     if (stale.commit_drift) {
       return `HEAD DRIFT: ${stale.commit_drift.recorded.slice(0, 8)} -> ${stale.commit_drift.current.slice(0, 8)}`;
     }
-  }
-  const failed = result.checks.find((c) => c.status === 'FAILED' || c.status === 'NO_RUN' || c.status === 'UNSTABLE');
-  if (failed) {
-    const code = failed.status === 'FAILED' ? ` (exit ${failed.exit_code ?? failed.signal ?? 'err'})` : '';
-    return `CHECK ${failed.check_id}: ${failed.status}${code}`;
   }
   return result.changed_paths.length
     ? `ALL ${result.checks.length} CHECK(S) FRESH · ${result.changed_paths.length} SCOPED EDIT(S)`

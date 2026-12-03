@@ -492,8 +492,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   border-bottom: 1px solid var(--border);
   background: rgba(19, 16, 29, 0.65);
 }
-.editor-header code { color: #f6eeff; font-size: 0.82rem; font-weight: 600; }
-.hint-inline { color: var(--muted); font-size: 0.74rem; }
+.editor-header code { color: #f6eeff; font-size: 0.82rem; font-weight: 600; min-width: 6.5rem; }
+.hint-inline { color: var(--muted); font-size: 0.74rem; min-height: 1.15em; }
 
 .code-editor {
   width: 100%;
@@ -518,6 +518,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .terminal-card { display: grid; gap: 0.38rem; min-width: 0; }
 .terminal-pre {
   margin: 0;
+  min-height: 6.4rem;
   padding: 0.68rem 0.78rem;
   border-radius: 0.55rem;
   border: 1px solid var(--border);
@@ -534,6 +535,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .terminal-pre[data-tone="bad"] { border-color: rgba(251, 113, 133, 0.52); color: #ffd4dc; }
 
 .hook-card {
+  min-height: 6.4rem;
   padding: 0.68rem 0.78rem;
   border-radius: 0.55rem;
   border: 1px solid var(--border);
@@ -713,6 +715,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .result-head {
   position: relative;
+  min-height: 8.4rem;
   padding: 0.85rem 1.25rem 0.88rem 1.4rem;
   --signal: #d9cdf0;
   background: linear-gradient(135deg, rgba(46, 37, 68, 0.78), rgba(22, 18, 34, 0.94));
@@ -788,6 +791,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem 0.9rem;
+  min-height: 7.4rem;
   padding: 0.68rem 1.25rem;
   border-bottom: 1px solid var(--border);
 }
@@ -808,6 +812,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 /* SVG Provenance Graph */
 .provenance-wrap {
   overflow-x: auto;
+  min-height: 7.4rem;
   padding: 0.25rem 0.2rem;
   border-radius: 0.68rem;
   border: 1px solid var(--border);
@@ -866,6 +871,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Checks, Files, DNA strips & Hash diffs */
 .check-results, .file-results, .pbt-list { display: grid; gap: 0.62rem; }
+#lab-file-results { min-height: 5.5rem; }
 .check-card, .file-card, .pbt-card {
   min-width: 0;
   padding: 0.76rem 0.88rem;

@@ -159,6 +159,9 @@ export async function decodeProofHash(hashValue) {
       throw new Error('This browser lacks DecompressionStream to unpack compressed #proof links.');
     }
     const bytes = await transformBytes(new DecompressionStream('deflate-raw'), base64UrlToBytes(raw.slice(2)));
+    if (bytes.byteLength > 2 * 1024 * 1024) {
+      throw new Error('Compressed #proof permalink exceeds the 2 MB safety limit.');
+    }
     jsonText = new TextDecoder().decode(bytes);
   } else if (raw.startsWith('j.')) {
     jsonText = new TextDecoder().decode(base64UrlToBytes(raw.slice(2)));

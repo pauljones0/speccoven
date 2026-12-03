@@ -64,6 +64,6 @@ Implement the linked fast-check properties inside the spec directory in Phase 2 
 | P2 | 2.4 | A verification task that has a fresh passing check and zero edits produces `VERIFICATION_ONLY_PASS`. |
 | P3 | 2.5 | A successful check rerun on the edited in-scope state restores `VALID`. |
 | P4 | 3.2 | Appending an approval for an already-observed edit clears `UNSCOPED_EDIT` and preserves the original scope and run history. |
-| P5 | 6.2 | Permuting file hashes, changed paths, or check order never alters the computed `verifyEvidence` result. |
+| P5 | 5.7 | Permuting file hashes, changed paths, or check order never alters the computed `verifyEvidence` result. |
 
 Measure shared evaluation and CLI end-to-end verification separately on the demo repository. Include CLI startup and collection in the latter and exclude the time spent running the check command. Record environment and sample timings in [SPIKE_LOG.md](../../../SPIKE_LOG.md). Measure the browser evaluator separately using the same fixtures.
