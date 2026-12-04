@@ -1277,10 +1277,19 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
   state = createInitialState('auth', 'code');
   syncEditor();
   renderFileTree();
-  void runWorkerCheck();
+  const initialRunPromise = runWorkerCheck();
 
   return {
     getCurrentVerdict: () => state.latestResult?.verdict ?? null,
     syncLimbs: () => syncLimbTelemetry(state.latestResult),
+    applyStaleDemo: async () => {
+      await initialRunPromise;
+      if (state.specimenId !== 'auth') {
+        await resetToSpecimen('auth', 'code');
+      }
+      if (state.files.get('src/auth.js')?.includes('&& user.mfa')) {
+        await sneakOneLineEdit();
+      }
+    },
   };
 }

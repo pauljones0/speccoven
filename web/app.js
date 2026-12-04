@@ -75,6 +75,7 @@ let inputRevision = 0;
 let evaluationRevision = 0;
 let verifierVerdict = null;
 let verifierCopyProofTimer = null;
+let activePresetSlug = null;
 
 function syncBodyAura(verdict) {
   if (verdict) document.body.dataset.verdict = verdict;
@@ -97,6 +98,7 @@ const labApi = initSpecimenLab({
   onInspectPair: (bundle, manifest, label) => {
     setActiveTab('verifier');
     setInputMode('upload', false);
+    activePresetSlug = null;
     if (panelVerifier) panelVerifier.dataset.proofLoaded = 'true';
     uploadedRawBundle = structuredClone(bundle);
     uploadedRawManifest = structuredClone(manifest);
@@ -128,8 +130,13 @@ function setActiveTab(name, updateHash = true) {
   for (const panel of tabPanels) {
     panel.hidden = panel.id !== `panel-${name}`;
   }
-  const keepProofHash = name === 'verifier' && window.location.hash.startsWith('#proof=');
-  if (updateHash && !keepProofHash && window.location.hash !== `#${name}`) {
+  const keepHashRoute = window.location.hash.startsWith('#proof=')
+    || window.location.hash.startsWith('#demo=')
+    || window.location.hash.startsWith('#fixture=')
+    || window.location.hash.startsWith('#dogfood=');
+  const queryParams = new URLSearchParams(window.location.search);
+  const hasQueryRoute = queryParams.has('demo') || queryParams.has('fixture') || queryParams.has('dogfood');
+  if (updateHash && !hasQueryRoute && !(name === 'verifier' && keepHashRoute) && window.location.hash !== `#${name}`) {
     history.replaceState(null, '', `#${name}`);
   }
   if (name === 'fuzzer') {
@@ -395,6 +402,7 @@ async function loadInputs() {
   evaluationRevision += 1;
   activePair = undefined;
   simulator.checked = false;
+  if (mode !== 'upload') activePresetSlug = null;
 
   if (mode === 'upload') {
     if (!uploadedRawBundle || !uploadedRawManifest) {
@@ -482,16 +490,35 @@ async function processFileList(files) {
   uploadedRawBundle = nextBundle;
   uploadedRawManifest = nextManifest;
   uploadedLabels = { bundle: nextBundleLabel, manifest: nextManifestLabel };
+  activePresetSlug = null;
   updateDropStatus();
   await loadInputs();
 }
 
-async function handleHashRoute(hashStr) {
-  if (hashStr.startsWith('#proof=')) {
+function parseShortRoute(hashStr, searchStr) {
+  const query = new URLSearchParams(searchStr || '');
+  const hashParams = hashStr.includes('=') && !hashStr.startsWith('#proof=')
+    ? new URLSearchParams(hashStr.replace(/^#/, ''))
+    : null;
+  const pick = (key) => query.get(key) ?? hashParams?.get(key) ?? null;
+  return {
+    demo: pick('demo'),
+    fixture: pick('fixture'),
+    dogfood: pick('dogfood'),
+    tab: pick('tab'),
+    proof: hashStr.startsWith('#proof=') ? hashStr : null,
+  };
+}
+
+async function handleRoute(hashStr, searchStr = '') {
+  const route = parseShortRoute(hashStr, searchStr);
+
+  if (route.proof) {
     setActiveTab('verifier', false);
     setInputMode('upload', false);
+    activePresetSlug = null;
     try {
-      const proof = await decodeProofHash(hashStr);
+      const proof = await decodeProofHash(route.proof);
       if (proof) {
         if (panelVerifier) panelVerifier.dataset.proofLoaded = 'true';
         uploadedRawBundle = proof.bundle;
@@ -503,14 +530,74 @@ async function handleHashRoute(hashStr) {
     } catch (error) {
       showInputError(error);
     }
-    return;
+    return { loadedVerifier: true };
   }
-  const tabName = hashStr.slice(1);
+
+  if (route.demo === 'stale' || route.demo === 'auth-stale') {
+    setActiveTab('verifier', false);
+    setInputMode('upload', false);
+    activePresetSlug = 'stale';
+    try {
+      const [rawBundle, rawManifest] = await Promise.all([
+        fetchJson(fixtureUrl('auth-stale', 'evidence-bundle.json'), 'auth-stale evidence-bundle.json'),
+        fetchJson(fixtureUrl('auth-stale', 'current-state-manifest.json'), 'auth-stale current-state-manifest.json'),
+      ]);
+      if (panelVerifier) panelVerifier.dataset.proofLoaded = 'true';
+      uploadedRawBundle = rawBundle;
+      uploadedRawManifest = rawManifest;
+      uploadedLabels = { bundle: 'Auth Guard (auth-stale preset)', manifest: 'Auth Guard (auth-stale preset)' };
+      updateDropStatus();
+      await loadCustomPair(rawBundle, rawManifest, 'Auth Guard STALE_EVIDENCE demo');
+    } catch (error) {
+      activePresetSlug = null;
+      showInputError(error);
+    }
+    return { loadedVerifier: true };
+  }
+
+  if (route.demo === 'lab-stale') {
+    setActiveTab('lab', false);
+    await labApi.applyStaleDemo();
+    return { loadedVerifier: false };
+  }
+
+  if (route.fixture && fixtureNames.has(route.fixture)) {
+    selectedFixture = route.fixture;
+    for (const input of fixtureInputs) input.checked = input.value === selectedFixture;
+    byId('receipt-download').href = fixtureUrl(selectedFixture, 'evidence-bundle.json');
+    byId('manifest-download').href = fixtureUrl(selectedFixture, 'current-state-manifest.json');
+    setActiveTab('verifier', false);
+    setInputMode('fixture', false);
+    await loadInputs();
+    return { loadedVerifier: true };
+  }
+
+  if (route.dogfood) {
+    setActiveTab('verifier', false);
+    setInputMode('dogfood', false);
+    try {
+      const entries = await loadDogfoodIndex();
+      const matched = entries.find((entry) => entry.id === route.dogfood);
+      if (matched) {
+        selectedDogfoodId = matched.id;
+        for (const radio of dogfoodList.querySelectorAll('input[name="dogfood"]')) {
+          radio.checked = radio.value === matched.id;
+        }
+      }
+      await loadInputs();
+    } catch (error) {
+      showInputError(error);
+    }
+    return { loadedVerifier: true };
+  }
+
+  const tabName = route.tab ?? hashStr.slice(1);
   if (['lab', 'verifier', 'fuzzer'].includes(tabName)) {
     setActiveTab(tabName, false);
   } else {
     setActiveTab('lab', true);
   }
+  return { loadedVerifier: false };
 }
 
 for (const button of inputModes) {
@@ -558,6 +645,7 @@ receiptInput.addEventListener('change', async () => {
         uploadedLabels.manifest = null;
       }
     }
+    activePresetSlug = null;
     updateDropStatus();
     void loadInputs();
   } catch (error) {
@@ -600,6 +688,7 @@ manifestInput.addEventListener('change', async () => {
         uploadedLabels.bundle = null;
       }
     }
+    activePresetSlug = null;
     updateDropStatus();
     void loadInputs();
   } catch (error) {
@@ -674,6 +763,7 @@ pasteVerifyBtn.addEventListener('click', () => {
     uploadedRawBundle = parsedBundle;
     uploadedRawManifest = parsedManifest;
     uploadedLabels = { bundle: 'pasted-bundle.json', manifest: 'pasted-manifest.json' };
+    activePresetSlug = null;
     updateDropStatus();
     void loadInputs();
   } catch (error) {
@@ -695,15 +785,33 @@ verifierCopyProof?.addEventListener('click', async () => {
   if (!currentRendered) return;
   clearTimeout(verifierCopyProofTimer);
   try {
-    const hash = await encodeProofHash(currentRendered.bundle, currentRendered.manifest);
-    const url = `${window.location.origin}${window.location.pathname}${hash}`;
+    const base = `${window.location.origin}${window.location.pathname}`;
+    let url;
+    let copiedText = 'Copied #proof link';
+    if (!simulator.checked && mode === 'fixture') {
+      url = `${base}?fixture=${encodeURIComponent(selectedFixture)}`;
+      copiedText = 'Copied short link';
+    } else if (!simulator.checked && mode === 'dogfood' && selectedDogfoodId) {
+      url = `${base}?dogfood=${encodeURIComponent(selectedDogfoodId)}`;
+      copiedText = 'Copied short link';
+    } else if (!simulator.checked && mode === 'upload' && activePresetSlug === 'stale') {
+      url = `${base}?demo=stale`;
+      copiedText = 'Copied short link';
+    } else {
+      const hash = await encodeProofHash(currentRendered.bundle, currentRendered.manifest);
+      url = `${base}${hash}`;
+    }
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(url);
-      verifierCopyProof.textContent = 'Copied #proof link';
+      verifierCopyProof.textContent = copiedText;
+      verifierCopyProofTimer = setTimeout(() => { verifierCopyProof.textContent = 'Copy #proof link'; }, 1600);
+    } else if (url.includes('#')) {
+      window.location.hash = url.slice(url.indexOf('#'));
+      verifierCopyProof.textContent = 'Updated URL hash';
       verifierCopyProofTimer = setTimeout(() => { verifierCopyProof.textContent = 'Copy #proof link'; }, 1600);
     } else {
-      window.location.hash = hash;
-      verifierCopyProof.textContent = 'Updated URL hash';
+      history.replaceState(null, '', url);
+      verifierCopyProof.textContent = 'Updated URL';
       verifierCopyProofTimer = setTimeout(() => { verifierCopyProof.textContent = 'Copy #proof link'; }, 1600);
     }
   } catch {
@@ -715,13 +823,12 @@ verifierCopyProof?.addEventListener('click', async () => {
 simulator.addEventListener('change', evaluate);
 simulateTarget.addEventListener('change', evaluate);
 window.addEventListener('hashchange', () => {
-  void handleHashRoute(window.location.hash);
+  void handleRoute(window.location.hash, window.location.search);
 });
 
 async function boot() {
-  const hash = window.location.hash;
-  await handleHashRoute(hash);
-  if (!hash.startsWith('#proof=')) {
+  const outcome = await handleRoute(window.location.hash, window.location.search);
+  if (!outcome?.loadedVerifier) {
     await loadInputs();
   }
 }

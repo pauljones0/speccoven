@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "tasks_file": ".kiro/specs/auth-guard/tasks.md",
+  "task_id": "T-01",
+  "task_type": "code",
+  "git_base_commit": "189f131035a4d55f8a0ee8341936405017e11a13",
+  "declared_scope": [
+    "package.json",
+    "src/",
+    "test/"
+  ],
+  "approved_scope_amendments": [],
+  "required_checks": [
+    {
+      "check_id": "test",
+      "command": "npm test"
+    }
+  ],
+  "commit_sha": "189f131035a4d55f8a0ee8341936405017e11a13",
+  "working_tree_file_hashes": [
+    {
+      "path": ".kiro/specs/auth-guard/tasks.md",
+      "sha256": "944617857a00e84edf86d9da8f65308ded1cc2e65863e3f0e779263864a49917",
+      "mode": "100644",
+      "comparison_sha256": "944617857a00e84edf86d9da8f65308ded1cc2e65863e3f0e779263864a49917"
+    },
+    {
+      "path": "package.json",
+      "sha256": "b1b8cd0e5505726cbb32bcbde64559453a156c3d4be36a3beb1846c67ae89c86",
+      "mode": "100644"
+    },
+    {
+      "path": "src/auth.js",
+      "sha256": "5850cdd7f2ae69bd203d6309de3fd79d76a3dae5be915326f45d3b185aba0748",
+      "mode": "100644"
+    },
+    {
+      "path": "test/auth.js",
+      "sha256": "0cb1c8f95e0bd047f075ebe82730063186dec6f980908261bc3507d670a9c301",
+      "mode": "100644"
+    }
+  ],
+  "changed_paths": [
+    "src/auth.js"
+  ],
+  "task_checked": false
+}
