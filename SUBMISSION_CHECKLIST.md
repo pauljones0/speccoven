@@ -5,7 +5,7 @@
 ## Credits
 
 - [x] Request the 4,000 credits by Tuesday, Dec 1 at 2:00 PM CST (12:00 PM PST). [Kiroween resources and credit request](https://kiroween.devpost.com/resources/)
-- [ ] Redeem approved credits by Friday, Dec 4.
+- [x] Redeem approved credits by Friday, Dec 4. (Confirmed redeemed)
 
 ## Required submission
 
@@ -22,7 +22,7 @@
 ## Bonuses
 
 - [ ] Best Demo. Upload the voiced `1:54` MP4 and subtitles to YouTube. ([YouTube packaging](docs/YOUTUBE_PACKAGING.md) · [1:54 walkthrough](DEMO_WALKTHROUGH.md))
-- [ ] Bonus Blog. Publish on AWS Builder Center (or Dev.to / Medium), explicitly mention Kiroween 2026, and include the public link in the entry. ([Draft ready](docs/BONUS_BLOG_DRAFT.md))
-- [ ] Social Blitz. Start the public post with `#KiroweenHackathon26`, describe a favorite Kiro feature and how it changed the build, and include the post URL in the entry. ([Draft ready](docs/SOCIAL_BLITZ_DRAFT.md))
+- [x] Bonus Blog. Published on DEV.to ([DEV.to post](https://dev.to/pauljones0/why-a-real-passing-test-run-still-shipped-a-broken-auth-check-4bed), canonical `https://pauljones0.github.io/posts/stale-green-tests/`), mentioning Kiroween 2026. ([Draft ready](docs/BONUS_BLOG_DRAFT.md))
+- [x] Social Blitz. Published on LinkedIn ([LinkedIn post](https://www.linkedin.com/posts/pauljones0_dev-community-share-7534642593322848257-cQHx/)), containing `#KiroweenHackathon26`. ([Draft ready](docs/SOCIAL_BLITZ_DRAFT.md))
 - [x] Judge Q&A prep ready (`docs/JUDGE_QA_PREP.md`).
 - [x] Best Kiro Crew App — Explicit **No-Go** per [Crew gate](PLAN.md#crew-bonus-gate) to focus time on Frankenstein ($5k) + Best Demo ($1k) + Bonus Blog.
