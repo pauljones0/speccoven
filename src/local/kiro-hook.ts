@@ -68,7 +68,11 @@ function verify(root: string, taskId: string): { passing: boolean; output: strin
 
 function proposedMarkdown(event: HookEvent, current: string): string {
   const input = event.tool_input;
-  if (event.tool_name === 'str_replace' || event.tool_name === 'edit_file') {
+  if (
+    event.tool_name === 'str_replace'
+    || event.tool_name === 'edit_file'
+    || (event.tool_name === 'fs_write' && input?.command === 'str_replace')
+  ) {
     const oldText = input?.oldStr ?? input?.old_str;
     const newText = input?.newStr ?? input?.new_str;
     if (typeof oldText === 'string' && oldText && typeof newText === 'string') {
@@ -100,8 +104,18 @@ function taskList(markdown: string): { masked: string; checked: Set<string> } {
 
 function gateShellTool(root: string, event: HookEvent): number {
   const rawCmd = event.tool_input?.command ?? event.tool_input?.cmd ?? '';
-  const managedTasks = readTaskBindings(root).map((b) => b.tasks_file);
-  const decision = evaluateShellGuard(rawCmd, managedTasks);
+  const cwd = realpathSync(process.cwd());
+  const cwdRel = relative(root, cwd).split(sep).join('/');
+  const cwdInsideManagedDir =
+    cwdRel === '.kiro'
+    || cwdRel.startsWith('.kiro/')
+    || cwdRel === '.speccoven'
+    || cwdRel.startsWith('.speccoven/');
+  const managedTasks = readTaskBindings(root).flatMap((b) => {
+    const relFromCwd = relative(cwd, join(root, b.tasks_file)).split(sep).join('/');
+    return relFromCwd && relFromCwd !== b.tasks_file ? [b.tasks_file, relFromCwd] : [b.tasks_file];
+  });
+  const decision = evaluateShellGuard(rawCmd, managedTasks, { cwdInsideManagedDir });
   if (!decision.allowed) {
     console.error(decision.message);
     return decision.exit_code;

@@ -5,12 +5,13 @@ Work started November 28, 2026 in a fresh repository. Submit by Friday, December
 | Phase | Target | Status | Exit condition |
 | --- | --- | --- | --- |
 | 0: Preflight | Nov 28 | Complete | Verify local tooling and commit the MIT-licensed skeleton, requirements-first spec, steering, and living records. |
-| 1: CLI spike | Nov 28–29 | Complete | The installed CLI rejected the one-line post-test edit and named both hashes. A rerun restored `VALID`. See the [live transcript and timings](SPIKE_LOG.md#2026-11-28--phase-1-stale-evidence-spike). |
-| 2: Properties, hooks, handoff | Nov 30–Dec 1 | Complete | Live Kiro completion and save checks, the four fast-check properties, and the handoff gate passed. [Seven self-verification pairs](.kiro/specs/speccoven-core/evidence/phase-2/) are archived. |
+| 1: CLI spike | Nov 28–29 | Complete | The installed CLI rejected the one-line post-test edit and named both hashes. A rerun restored `VALID`. See the [live transcript and timings](SPIKE_LOG.md#2026-11-28-phase-1-stale-evidence-spike). |
+| 2: Properties, hooks, handoff | Nov 30–Dec 1 | Complete | Live Kiro completion and save checks, the fast-check properties, and the handoff gate passed. [Seven self-verification pairs](.kiro/specs/speccoven-core/evidence/phase-2/) are archived. |
 | 3: Browser verifier | Dec 1–2 | Complete | All fixture pairs matched CLI diagnoses in the browser. Live upload and hash toggle passed on the [public Working App](https://pauljones0.github.io/speccoven/) in incognito. |
-| 4: Editorial UI, MCP & Seals | Dec 2–4 | In progress | Completed warm archival paper UI redesign (`CLS < 0.01`, `TBT = 0`, WCAG AA contrast >= 6.6:1), Auth Guard and Discount Cap specimens, self-verifying archival SVG notary seals (`speccoven seal` / `replay --seal`), `--pretty` Unicode drift cards, `#proof=` permalinks, in-process Kiro hooks + shell/direct-write guards, 7-tool MCP server + 2 resources, live `kiro-cli 3.8.1` refusal capture, and **29/29 passing tests** (5,000 Node / 1,250 browser property trials + 14 archived dogfood pairs). Next: final visual verification, push, and submit. |
+| 4: Editorial UI, MCP, Seals & Hardening | Dec 2–4 | Complete | Shipped warm archival UI (`CLS 0.0012`, `TBT = 0`, WCAG AA contrast >= 6.6:1, `0px` mobile `#proof=` layout), Auth Guard & Discount Cap specimens, self-verifying archival SVG notary seals (`speccoven seal` / `replay --seal`), `--pretty` Unicode drift cards, `#proof=` permalinks, hardened Kiro hooks (quote/escape shell & scoped staged-worktree guards), 7-tool MCP server + 2 resources, live `kiro-cli 3.8.1` refusal capture, and **34/34 passing tests** (5,000 Node / 1,250 browser property trials + 14 archived dogfood pairs). |
+| 5: Demo video, Blog & Devpost upload | Dec 4 | Complete locally | Master `2:17` demo video, `12s` Social Blitz clip, Bonus Blog draft, Social Blitz draft, Devpost draft, and YouTube packaging complete; pending final voiceover muxing & form uploads. |
 
-The release consists of a local CLI, one deterministic TypeScript evaluator shared with the browser, a Kiro completion and save integration, and one gated handoff. Use the [Kiro task list](.kiro/specs/speccoven-core/tasks.md) for the build order.
+The release delivers a Node CLI, one deterministic TypeScript evaluator shared with the static browser app (`Lab`, `Verifier`, `Fuzzer`), Kiro `PreToolUse`/`PostFileSave` hooks + 7-tool stdio MCP server, portable `.svg` notary seals, and one gated handoff. Use the [Kiro task list](.kiro/specs/speccoven-core/tasks.md) for task provenance.
 
 ## Spike controls
 
@@ -20,4 +21,4 @@ The release consists of a local CLI, one deterministic TypeScript evaluator shar
 
 ## Crew bonus gate
 
-Consider the separate Kiro Crew repository only after Phases 1–3 are deployed, tested, and recorded by Dec 2 with at least 24 hours before submission. If either condition fails, use the time for the demo and submission. The Crew repo, if built, must be public and under the same GitHub account.
+**Explicit No-Go recorded.** Focused remaining submission hours on **Frankenstein ($5,000)**, **Best Demo ($1,000)**, **Bonus Blog**, and **Social Blitz (`#KiroweenHackathon26`)** rather than splitting effort onto a separate Crew repository.

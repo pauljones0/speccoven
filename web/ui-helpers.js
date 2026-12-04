@@ -265,6 +265,9 @@ function summarizeRunTone(run) {
 }
 
 export function renderCheckCards(container, result, bundle) {
+  const openIndices = new Set(
+    [...container.querySelectorAll('details.run-history')].flatMap((node, idx) => (node.open ? [idx] : [])),
+  );
   const runsByCheck = new Map();
   for (const run of bundle?.check_runs ?? []) {
     const list = runsByCheck.get(run.check_id) ?? [];
@@ -272,6 +275,7 @@ export function renderCheckCards(container, result, bundle) {
     runsByCheck.set(run.check_id, list);
   }
 
+  let historyIndex = 0;
   const cards = result.checks.map((check) => {
     const card = el('article', undefined, 'check-card');
     const title = el('div', undefined, 'check-title');
@@ -295,6 +299,8 @@ export function renderCheckCards(container, result, bundle) {
     const runs = runsByCheck.get(check.check_id) ?? [];
     if (runs.length > 0) {
       const history = el('details', undefined, 'run-history');
+      if (openIndices.has(historyIndex)) history.open = true;
+      historyIndex += 1;
       history.append(el('summary', `Recorded run history (${runs.length} ${runs.length === 1 ? 'attempt' : 'attempts'})`));
       const list = el('ol', undefined, 'run-history-list');
       for (let i = runs.length - 1; i >= 0; i -= 1) {
@@ -582,10 +588,16 @@ export function renderJsonInspector(container, bundle, manifest) {
     container.replaceChildren();
     return;
   }
+  const openTitles = new Set(
+    [...container.querySelectorAll('details.json-details')]
+      .filter((node) => node.open)
+      .map((node) => node.querySelector('summary')?.textContent),
+  );
   const wrap = el('div', undefined, 'json-inspector-grid');
 
   const createBlock = (title, value) => {
     const details = el('details', undefined, 'json-details');
+    if (openTitles.has(title)) details.open = true;
     const summary = el('summary', title);
     const body = el('div', undefined, 'json-body');
     const formatted = value ? `${JSON.stringify(value, null, 2)}\n` : 'Unavailable';

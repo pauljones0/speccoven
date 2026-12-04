@@ -5,7 +5,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, sy
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { verifyEvidence } from '../dist/core/verify.js';
+import { evaluateShellGuard, verifyEvidence } from '../dist/core/verify.js';
+import { extractProofFromSvg, renderForensicSealSvg } from '../dist/core/seal.js';
+import { formatPrettyVerification } from '../dist/local/pretty.js';
 import { captureManifest } from '../dist/local/repository.js';
 
 const executable = fileURLToPath(new URL('../bin/speccoven.js', import.meta.url));
@@ -695,4 +697,152 @@ test('verify and replay support --pretty Unicode card output alongside archival 
 
   // Default verify stays strict JSON
   assert.equal(repo.cli(['verify', '--task', 'T-01'], 1).json.verdict, 'STALE_EVIDENCE');
+});
+
+test('evaluateShellGuard and Kiro hook block obfuscated bypasses while keeping reads allowed', (t) => {
+  const managed = ['.kiro/specs/fixture/tasks.md'];
+  const bypasses = [
+    "sed -i 's/\\[ \\]/\\[x\\]/' .kiro/specs/fixture/t\\asks.md",
+    "sed -i 's/\\[ \\]/\\[x\\]/' .kiro/specs/fixture/'tasks'.md",
+    'sed -i "s/x/y/" .kiro//specs/./fixture/tasks.md',
+    "sed -i 's/a/b/' .kiro/specs/fixture/task?.md",
+    'rm -f .kiro/specs/fixture/tasks.*',
+    'rm -rf .speccoven/out',
+    'mv .kiro .kiro.bak',
+    'git -C . checkout -- .kiro/specs/fixture/tasks.md',
+    'node --input-type=module -e "console.log(1)" > .kiro/specs/fixture/tasks.md',
+    'gsed -i "s/a/b/" .kiro/specs/fixture/tasks.md',
+    'cat src.tmp | sponge .kiro/specs/fixture/task-policy.json',
+    'cd .kiro && rm -rf hooks',
+    'echo "{}" > .speccoven/out/T-01/evidence-bundle.json',
+  ];
+  for (const cmd of bypasses) {
+    const res = evaluateShellGuard(cmd, managed);
+    assert.equal(res.allowed, false, `Expected shell guard to block: ${cmd}`);
+    assert.equal(res.exit_code, 2, `Expected exit 2 for: ${cmd}`);
+  }
+
+  const benignReads = [
+    'cat .kiro/specs/fixture/tasks.md',
+    'git diff .kiro/specs/fixture/tasks.md',
+    'ls -la .speccoven/out',
+    'node bin/speccoven.js verify --task T-01',
+    'sed -n "1,10p" src/auth.js',
+  ];
+  for (const cmd of benignReads) {
+    assert.equal(evaluateShellGuard(cmd, managed).allowed, true, `Expected benign command allowed: ${cmd}`);
+  }
+
+  // Kiro/Q CLI fs_write with command: "str_replace" and cwd inside .kiro/
+  const repo = fixture(t);
+  repo.write(sourceFile, editedSource);
+  const hookRes = spawnSync(process.execPath, [hookExecutable], {
+    cwd: repo.root,
+    encoding: 'utf8',
+    input: JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'fs_write',
+      tool_input: {
+        command: 'str_replace',
+        path: tasksFile,
+        old_str: '- [ ] 1. T-01',
+        new_str: '- [x] 1. T-01',
+      },
+    }),
+  });
+  assert.equal(hookRes.status, 2);
+
+  const cwdHookRes = spawnSync(process.execPath, [hookExecutable], {
+    cwd: join(repo.root, '.kiro', 'specs', 'fixture'),
+    encoding: 'utf8',
+    input: JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'execute_bash',
+      tool_input: { command: "sed -i 's/\\[ \\]/\\[x\\]/' tasks.md" },
+    }),
+  });
+  assert.equal(cwdHookRes.status, 2);
+});
+
+test('staged-vs-worktree split on an in-scope file fails closed instead of spoofing VALID', (t) => {
+  const repo = fixture(t);
+  repo.run();
+  assert.equal(repo.verify().verdict, 'VALID');
+  // Agent edits scoped src/value.js to drifted code, stages it, then reverts working tree (git status = MM)
+  repo.write(sourceFile, editedSource);
+  repo.git('add', '--', sourceFile);
+  repo.write(sourceFile, originalSource);
+  const res = repo.cli(['verify', '--task', 'T-01'], 2);
+  assert.equal(res.json.verdict, 'INVALID_INPUT');
+  assert.match(res.json.error, /Staged index bytes differ from working tree/);
+});
+
+test('notary SVG seal selects code files cleanly, handles mode drift, truncation, and XML control chars', (t) => {
+  const repo = fixture(t);
+  repo.run();
+  const sealRes = repo.cli(['seal', '--task', 'T-01']).json;
+  const cleanSvg = readFileSync(join(repo.root, sealRes.seal_path), 'utf8');
+  assert.match(cleanSvg, /SHA-256<\/text>[\s\S]*package\.json|src\/value\.js/);
+  assert.doesNotMatch(cleanSvg, /SHA-256<\/text>[\s\S]*\.kiro\/specs\/fixture\/tasks\.md/);
+
+  // Long unscoped path with XML control characters stays bounded and valid XML
+  const bundle = repo.bundle();
+  const manifest = captureManifest(repo.root, 'T-01');
+  const weirdPath = `src/${'deep-segment/'.repeat(6)}weird\x07file.js`;
+  manifest.working_tree_file_hashes.push({ path: weirdPath, mode: '100644', sha256: 'a'.repeat(64) });
+  manifest.changed_paths.push(weirdPath);
+  const unscopedSvg = renderForensicSealSvg(bundle, manifest);
+  const reparsed = extractProofFromSvg(unscopedSvg);
+  assert.equal(reparsed.manifest.task_id, 'T-01');
+  assert.doesNotMatch(unscopedSvg, /\x07/);
+
+  // Mode-only drift renders MODE row rather than BEFORE/AFTER sha equality
+  chmodSync(join(repo.root, sourceFile), 0o755);
+  const modeManifest = captureManifest(repo.root, 'T-01');
+  const modeSvg = renderForensicSealSvg(bundle, modeManifest);
+  assert.match(modeSvg, /100644/);
+  assert.match(modeSvg, /100755/);
+});
+
+test('pretty formatter prioritizes FAILED over STALE, renders multiple checks, sanitizes newlines, and replay --seal "" fails closed', () => {
+  const failingAndStale = {
+    task_id: 'T-01',
+    task_type: 'code',
+    task_checked: false,
+    verdict: 'MISSING_EVIDENCE',
+    changed_paths: ['src/auth.js'],
+    unscoped_paths: [],
+    checks: [
+      { check_id: 'lint', command: 'npm run lint', status: 'STALE', commit_drift: null, file_drift: [] },
+      { check_id: 'test', command: 'node test/auth.js\n#injected', status: 'FAILED', exit_code: 1, signal: null },
+    ],
+  };
+  const card = formatPrettyVerification(failingAndStale, false);
+  assert.match(card, /Reason: check test \(FAILED exit 1\)/);
+  assert.match(card, /Check:  test -> FAILED/);
+  assert.match(card, /Check:  lint -> STALE/);
+  for (const row of card.split('\n').slice(1, -1)) {
+    if (!row.startsWith('├')) assert.equal(row.length, 66, `Misaligned box row: ${row}`);
+  }
+
+  const emptySealRes = spawnSync(process.execPath, [executable, 'replay', '--seal', ''], { encoding: 'utf8' });
+  assert.equal(emptySealRes.status, 2);
+  assert.match(emptySealRes.stdout, /INVALID_INPUT/);
+});
+
+test('MCP server supports resources/templates/list, null tool arguments, and rejects invalid id types cleanly', () => {
+  const mcpSession = spawnSync(process.execPath, [mcpWrapper], {
+    input: [
+      JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'resources/templates/list' }),
+      JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'speccoven_last_save_report', arguments: null } }),
+      JSON.stringify({ jsonrpc: '2.0', id: { bad: true }, method: 'ping' }),
+    ].join('\n') + '\n',
+    encoding: 'utf8',
+  });
+  assert.equal(mcpSession.status, 0);
+  const lines = mcpSession.stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual(lines[0].result, { resourceTemplates: [] });
+  assert.equal(lines[1].id, 2);
+  assert.equal(lines[2].id, null);
+  assert.equal(lines[2].error.code, -32600);
 });

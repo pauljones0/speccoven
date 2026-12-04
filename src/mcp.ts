@@ -261,14 +261,17 @@ function handleLine(rawLine: string): void {
   }
 
   const req = message as Record<string, unknown>;
-  const id = req.id as JsonRpcId | undefined;
-  const validEnvelope = req.jsonrpc === '2.0' && typeof req.method === 'string';
+  const rawId = req.id;
+  const hasId = Object.prototype.hasOwnProperty.call(req, 'id');
+  const validId = rawId === null || typeof rawId === 'string' || typeof rawId === 'number';
+  const id: JsonRpcId = validId ? (rawId as JsonRpcId) : null;
+  const validEnvelope = req.jsonrpc === '2.0' && typeof req.method === 'string' && (!hasId || validId);
   if (!validEnvelope) {
-    sendError(id ?? null, -32600, 'Invalid Request');
+    sendError(validId ? id : null, -32600, 'Invalid Request');
     return;
   }
 
-  if (id === undefined) return;
+  if (!hasId || rawId === undefined) return;
 
   const params = req.params === undefined ? {} : req.params;
   switch (req.method) {
@@ -298,6 +301,9 @@ function handleLine(rawLine: string): void {
       sendResult(id, {
         resources: RESOURCES.map(({ uri, name, description, mimeType }) => ({ uri, name, description, mimeType })),
       });
+      return;
+    case 'resources/templates/list':
+      sendResult(id, { resourceTemplates: [] });
       return;
     case 'resources/read': {
       let readParams: Record<string, unknown>;
@@ -346,7 +352,7 @@ function handleLine(rawLine: string): void {
         return;
       }
       try {
-        const args = callParams.arguments === undefined ? {} : asObject(callParams.arguments);
+        const args = callParams.arguments == null ? {} : asObject(callParams.arguments);
         const result = tool.run(args);
         sendResult(id, {
           content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],

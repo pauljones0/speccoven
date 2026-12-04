@@ -159,8 +159,9 @@ function taskFileChangesAreCheckboxOnly(root: string, file: FileHash, base: stri
   return true;
 }
 
-function changedPaths(root: string, base: string, head: string): Set<string> {
+function changedPaths(root: string, base: string, head: string): { paths: Set<string>; stagedAndDirty: Set<string> } {
   const paths = new Set<string>();
+  const stagedAndDirty = new Set<string>();
   if (base !== head) {
     const committed = gitRecords(root, 'diff', '--name-only', '-z', '--no-renames', '--no-ext-diff', '--no-textconv',
       '--ignore-submodules=none', base, head, '--');
@@ -172,21 +173,45 @@ function changedPaths(root: string, base: string, head: string): Set<string> {
     if (kind.includes('U') || kind === 'AA' || kind === 'DD') throw new EvidenceInputError('Resolve Git index conflicts before capture');
     const path = validateRepoPath(entry.slice(3), 'changed path');
     if (kind !== '??' || !isGeneratedOutput(path)) paths.add(path);
+    const indexStatus = kind[0];
+    const worktreeStatus = kind[1];
+    if (indexStatus !== ' ' && indexStatus !== '?' && worktreeStatus !== ' ' && worktreeStatus !== '?') {
+      stagedAndDirty.add(path);
+    }
   }
-  return paths;
+  return { paths, stagedAndDirty };
+}
+
+function assertStagedMatchesWorktree(root: string, relPath: string): void {
+  const stageEntry = gitRecords(root, 'ls-files', '--stage', '-z', '--', relPath)[0];
+  const match = /^([0-7]{6}) ([0-9a-f]+) \d+\t/.exec(stageEntry ?? '');
+  if (!match) return;
+  const indexMode = match[1] === '100755' ? '100755' : '100644';
+  const indexBytes = git(root, 'cat-file', 'blob', match[2]);
+  const worktreeFile = readOptionalFile(join(root, relPath));
+  if (!worktreeFile || worktreeFile.mode !== indexMode || sha256(worktreeFile.bytes) !== sha256(indexBytes)) {
+    throw new EvidenceInputError(
+      `Staged index bytes differ from working tree for ${relPath}; stage or restore before verifying`,
+    );
+  }
 }
 
 export function takeObservation(root: string, binding: TaskBinding): Observation {
   const head = resolveCommit(root, 'HEAD');
   const base = binding.git_base_commit;
   if (head !== base && resolveCommit(root, base) !== base) throw new EvidenceInputError('git_base_commit must name a commit');
-  const changed = changedPaths(root, base, head);
+  const { paths: changed, stagedAndDirty } = changedPaths(root, base, head);
   changed.delete(taskPolicyPath(binding.tasks_file));
   const tasks = taskFileState(root, binding);
   if (changed.has(tasks.file.path) && taskFileChangesAreCheckboxOnly(root, tasks.file, base, head)) changed.delete(tasks.file.path);
 
   const candidates = new Set(changed);
   const scope = effectiveScope(binding);
+  for (const path of stagedAndDirty) {
+    if (path !== tasks.file.path && path !== taskPolicyPath(binding.tasks_file) && isInScope(path, scope)) {
+      assertStagedMatchesWorktree(root, path);
+    }
+  }
   for (const entry of gitRecords(root, 'ls-files', '-v', '-z')) {
     const flag = entry[0];
     const path = validateRepoPath(entry.slice(2), 'tracked path');

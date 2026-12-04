@@ -60,35 +60,33 @@
             <div class="action-secondary-group">
               <button type="button" class="btn-text" data-lab-action="shell-cheat">Shell sed</button>
               <button type="button" class="btn-text" data-lab-action="handoff">Handoff</button>
+              <button type="button" id="lab-uncheck-btn" class="btn-text" hidden>Uncheck [ ]</button>
               <button type="button" id="lab-auto-demo-btn" class="btn-text" data-lab-action="auto-demo">Replay demo</button>
               <button type="button" class="btn-text" data-lab-action="reset-lab">Reset</button>
             </div>
-            <details class="more-controls">
-              <summary>Options</summary>
-              <div class="more-controls-drawer">
-                <div class="drawer-group">
-                  <span class="drawer-label">Specimen</span>
-                  <div class="specimen-switcher" role="group" aria-label="Specimen preset">
-                    <button type="button" class="specimen-btn" data-specimen="auth" aria-pressed="true">Auth Guard</button>
-                    <button type="button" class="specimen-btn" data-specimen="pricing" aria-pressed="false">Discount Cap</button>
-                    <button type="button" class="specimen-btn" data-specimen="greet" aria-pressed="false">Greeting</button>
-                  </div>
-                </div>
-                <label class="inline-select">
-                  <span>Task type</span>
-                  <select id="lab-task-type">
-                    <option value="code">code</option>
-                    <option value="verification">verification</option>
-                  </select>
-                </label>
-                <div class="drawer-group">
-                  <span class="drawer-label">Faults</span>
-                  <button type="button" class="btn-danger btn-sm" data-lab-action="add-unscoped">Unscoped file</button>
-                  <button type="button" class="btn-ghost btn-sm" data-lab-action="bump-commit">Git commit</button>
-                  <button type="button" id="lab-uncheck-btn" class="btn-ghost btn-sm" hidden>Uncheck T-01 [ ]</button>
-                </div>
+            <button type="button" id="lab-options-btn" class="options-toggle" aria-expanded="false" aria-controls="lab-options-drawer">Options</button>
+          </div>
+          <div id="lab-options-drawer" class="more-controls-drawer" hidden>
+            <div class="drawer-group">
+              <span class="drawer-label">Specimen</span>
+              <div class="specimen-switcher" role="group" aria-label="Specimen preset">
+                <button type="button" class="specimen-btn" data-specimen="auth" aria-pressed="true">Auth Guard</button>
+                <button type="button" class="specimen-btn" data-specimen="pricing" aria-pressed="false">Discount Cap</button>
+                <button type="button" class="specimen-btn" data-specimen="greet" aria-pressed="false">Greeting</button>
               </div>
-            </details>
+            </div>
+            <label class="inline-select">
+              <span>Task type</span>
+              <select id="lab-task-type">
+                <option value="code">code</option>
+                <option value="verification">verification</option>
+              </select>
+            </label>
+            <div class="drawer-group">
+              <span class="drawer-label">Faults</span>
+              <button type="button" class="btn-danger btn-sm" data-lab-action="add-unscoped">Unscoped file</button>
+              <button type="button" class="btn-ghost btn-sm" data-lab-action="bump-commit">Git commit</button>
+            </div>
           </div>
           <p id="lab-demo-status" class="demo-status" aria-live="polite" hidden></p>
         </section>
@@ -187,21 +185,21 @@
 
                 <dl id="lab-task-details" class="task-details"></dl>
 
-                <details class="sheet-disclosure">
+                <details id="lab-seal-details" class="sheet-disclosure" open>
                   <summary>Scope &amp; amendments</summary>
                   <div class="disclosure-body">
                     <div id="lab-scope"></div>
                   </div>
                 </details>
 
-                <details class="sheet-disclosure">
+                <details id="lab-seal-details" class="sheet-disclosure" open>
                   <summary>Required checks</summary>
                   <div class="disclosure-body">
                     <div id="lab-check-results" class="check-results"></div>
                   </div>
                 </details>
 
-                <details class="sheet-disclosure">
+                <details id="lab-seal-details" class="sheet-disclosure" open>
                   <summary>Notary seal (.svg) &amp; exports</summary>
                   <div class="disclosure-body export-disclosure">
                     <p class="hint">Self-verifying archival <code>.svg</code> seal replays offline via <code>speccoven replay --seal</code> or as a compressed <code>#proof=</code> link.</p>
@@ -219,7 +217,7 @@
                   </div>
                 </details>
 
-                <details class="sheet-disclosure">
+                <details id="lab-seal-details" class="sheet-disclosure" open>
                   <summary>Raw JSON artifacts</summary>
                   <div class="disclosure-body">
                     <div id="lab-json-inspector"></div>
@@ -263,12 +261,12 @@
             </div>
 
             <div id="upload-inputs" class="upload-fields" hidden>
-              <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop JSON receipt pairs or a Forensic Seal SVG file, or press Enter to pick files">
+              <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Drop JSON receipt pairs or a Notary Seal SVG file, or press Enter to pick files">
                 <strong>Drop JSON pair or Notary Seal (.svg)</strong>
                 <p id="drop-status" class="hint">Drop <code>evidence-bundle.json</code> + <code>current-state-manifest.json</code> or a self-verifying <code>.svg</code> seal.</p>
               </div>
               <input id="dropzone-picker" type="file" multiple accept=".json,.svg,application/json,image/svg+xml" class="sr-only">
-              <label for="receipt-file">Evidence bundle <code>evidence-bundle.json</code> or <code>notary-seal.svg</code></label>
+              <label for="receipt-file">Evidence bundle <code>evidence-bundle.json</code> or <code>forensic-seal.svg</code></label>
               <input id="receipt-file" type="file" accept=".json,.svg,application/json,image/svg+xml">
               <label for="manifest-file">Current-state manifest <code>current-state-manifest.json</code></label>
               <input id="manifest-file" type="file" accept=".json,application/json">
@@ -315,8 +313,9 @@
               </div>
               <div id="result-details" hidden>
                 <div id="file-section" class="result-section" hidden>
-                  <h3>File diff &amp; SHA-256</h3>
+                  <h3>Watched file SHA-256</h3>
                   <div id="file-results" class="file-results"></div>
+                  <p class="hint verifier-diff-note">Receipts bind SHA-256 bytes without embedding source text. <a href="#lab">Edit live diff in Lab &#8594;</a></p>
                 </div>
                 <div class="result-section">
                   <div class="section-split">
@@ -337,7 +336,7 @@
                   <h3>Required checks</h3>
                   <div id="check-results" class="check-results"></div>
                 </div>
-                <details class="sheet-disclosure">
+                <details id="lab-seal-details" class="sheet-disclosure" open>
                   <summary>Raw JSON artifacts</summary>
                   <div class="disclosure-body">
                     <div id="verifier-json-inspector"></div>
@@ -366,7 +365,7 @@
               <h2>EARS Property Fuzzer</h2>
               <p>Generates randomized file trees, Web Crypto SHA-256 digests, and invalid inputs against the compiled <code>verifyEvidence()</code> core.</p>
             </div>
-            <div class="fuzzer-form">
+            <form id="pbt-form" class="fuzzer-form">
               <label>
                 <span>Seed</span>
                 <input id="pbt-seed" type="number" min="0" value="26112801">
@@ -379,8 +378,8 @@
                   <option value="1000">1,000 (5,000 total)</option>
                 </select>
               </label>
-              <button type="button" id="pbt-run-btn" class="btn-primary">Run suite</button>
-            </div>
+              <button type="submit" id="pbt-run-btn" class="btn-primary">Run suite</button>
+            </form>
           </div>
         </section>
 

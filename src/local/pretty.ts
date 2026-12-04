@@ -1,10 +1,14 @@
 import type { VerificationResult, Verdict } from '../core/verify.js';
 import { isPassingVerdict } from '../core/verify.js';
 
-const INNER_WIDTH = 62;
+function boxInnerWidth(): number {
+  if (!process.stdout.isTTY) return 62;
+  const cols = process.stdout.columns ?? 66;
+  return Math.max(54, Math.min(72, cols - 4));
+}
 
-function ansi(code: string, text: string, useColor: boolean): string {
-  return useColor ? `\x1b[${code}m${text}\x1b[0m` : text;
+function ansi(code: string | undefined, text: string, useColor: boolean): string {
+  return useColor && code ? `\x1b[${code}m${text}\x1b[0m` : text;
 }
 
 function verdictTone(verdict: Verdict): string {
@@ -21,17 +25,21 @@ function verdictTone(verdict: Verdict): string {
   }
 }
 
-function clampPlain(text: string, maxLen: number): string {
-  if (text.length <= maxLen) return text;
-  if (maxLen <= 3) return text.slice(0, maxLen);
-  return `${text.slice(0, maxLen - 3)}...`;
+function sanitizeControl(text: string): string {
+  return text.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ');
 }
 
-function boxRow(plainText: string, styledText: string = plainText): string {
-  const safePlain = clampPlain(plainText, INNER_WIDTH);
-  const rendered = plainText.length > INNER_WIDTH ? safePlain : styledText;
-  const pad = ' '.repeat(Math.max(0, INNER_WIDTH - safePlain.length));
-  return `│ ${rendered}${pad} │`;
+function clampPlain(text: string, maxLen: number): string {
+  const clean = sanitizeControl(text);
+  if (clean.length <= maxLen) return clean;
+  if (maxLen <= 3) return clean.slice(0, maxLen);
+  return `${clean.slice(0, maxLen - 3)}...`;
+}
+
+function boxRow(plainText: string, innerWidth: number, toneCode?: string, useColor = false): string {
+  const safePlain = clampPlain(plainText, innerWidth);
+  const pad = ' '.repeat(Math.max(0, innerWidth - safePlain.length));
+  return `│ ${ansi(toneCode, safePlain, useColor)}${pad} │`;
 }
 
 function describeTargetDetail(result: VerificationResult): string[] {
@@ -40,13 +48,26 @@ function describeTargetDetail(result: VerificationResult): string[] {
     const extra = result.unscoped_paths.length > 2 ? ` (+${result.unscoped_paths.length - 2} more)` : '';
     return [`Scope:  ${shown}${extra}`];
   }
+  const failed = result.checks.find((c) => c.status === 'FAILED' || c.status === 'UNSTABLE' || c.status === 'NO_RUN');
+  if (failed) {
+    const code = failed.status === 'FAILED' ? ` exit ${failed.exit_code ?? failed.signal ?? 'err'}` : '';
+    return [`Reason: check ${failed.check_id} (${failed.status}${code}) requires a clean pass`];
+  }
   const stale = result.checks.find((c) => c.status === 'STALE');
   if (stale && stale.status === 'STALE') {
     if (stale.file_drift.length) {
       const first = stale.file_drift[0];
-      const before = first.recorded?.sha256 ? first.recorded.sha256.slice(0, 12) : 'missing';
-      const after = first.current?.sha256 ? first.current.sha256.slice(0, 12) : 'missing';
+      const beforeSha = first.recorded?.comparison_sha256 ?? first.recorded?.sha256 ?? null;
+      const afterSha = first.current?.comparison_sha256 ?? first.current?.sha256 ?? null;
       const extra = stale.file_drift.length > 1 ? ` (+${stale.file_drift.length - 1} more)` : '';
+      if (beforeSha !== null && beforeSha === afterSha && first.recorded?.mode !== first.current?.mode) {
+        return [
+          `Drift:  ${first.path}${extra}`,
+          `        mode ${first.recorded?.mode ?? 'missing'}  ->  ${first.current?.mode ?? 'deleted'}`,
+        ];
+      }
+      const before = beforeSha ? beforeSha.slice(0, 12) : 'missing';
+      const after = afterSha ? afterSha.slice(0, 12) : 'deleted';
       return [
         `Drift:  ${first.path}${extra}`,
         `        before ${before}  ->  after ${after}`,
@@ -56,16 +77,23 @@ function describeTargetDetail(result: VerificationResult): string[] {
       return [`HEAD:   ${stale.commit_drift.recorded.slice(0, 12)} -> ${stale.commit_drift.current.slice(0, 12)}`];
     }
   }
-  const failed = result.checks.find((c) => c.status === 'FAILED' || c.status === 'UNSTABLE' || c.status === 'NO_RUN');
-  if (failed) {
-    return [`Reason: check ${failed.check_id} (${failed.status}) requires a clean passing run`];
-  }
   if (result.changed_paths.length) {
     const shown = result.changed_paths.slice(0, 2).join(', ');
     const extra = result.changed_paths.length > 2 ? ` (+${result.changed_paths.length - 2} more)` : '';
     return [`Scope:  ${shown}${extra}`];
   }
   return ['Proof:  All watched SHA-256 digests match HEAD'];
+}
+
+function describeChecks(result: VerificationResult): string[] {
+  if (!result.checks.length) return ['Check:  (none configured)'];
+  const ordered = [...result.checks].sort((a, b) => Number(a.status === 'PASS') - Number(b.status === 'PASS'));
+  const shown = ordered.slice(0, 3);
+  const lines = shown.map((c, idx) => {
+    const suffix = idx === shown.length - 1 && ordered.length > 3 ? ` (+${ordered.length - 3} more)` : '';
+    return `Check:  ${c.check_id} -> ${c.status} (${c.command})${suffix}`;
+  });
+  return lines;
 }
 
 function gateHint(result: VerificationResult): string {
@@ -87,34 +115,72 @@ function gateHint(result: VerificationResult): string {
  * Format a compact, screenshot-friendly Unicode verification card for CLI --pretty output.
  */
 export function formatPrettyVerification(result: VerificationResult, useColor = false): string {
+  const innerWidth = boxInnerWidth();
   const exitLabel = `EXIT ${isPassingVerdict(result.verdict) ? 0 : 1}`;
   const headerLeftPlain = `SPECCOVEN · ${result.verdict}`;
-  const headerGap = Math.max(1, INNER_WIDTH - headerLeftPlain.length - exitLabel.length);
+  const headerGap = Math.max(1, innerWidth - headerLeftPlain.length - exitLabel.length);
   const headerPlain = `${headerLeftPlain}${' '.repeat(headerGap)}${exitLabel}`;
   const headerStyled =
-    `${ansi('1', 'SPECCOVEN', useColor)} · ${ansi(verdictTone(result.verdict), result.verdict, useColor)}` +
-    `${' '.repeat(headerGap)}${ansi(isPassingVerdict(result.verdict) ? '32;1' : '31;1', exitLabel, useColor)}`;
+    headerPlain.length <= innerWidth
+      ? `${ansi('1', 'SPECCOVEN', useColor)} · ${ansi(verdictTone(result.verdict), result.verdict, useColor)}` +
+        `${' '.repeat(headerGap)}${ansi(isPassingVerdict(result.verdict) ? '32;1' : '31;1', exitLabel, useColor)}`
+      : null;
 
-  const latestCheck = result.checks[0];
-  const checkLine = latestCheck
-    ? `Check:  ${latestCheck.check_id} -> ${latestCheck.status} (${latestCheck.command})`
-    : 'Check:  (none configured)';
+  const headerRow = headerStyled
+    ? `│ ${headerStyled}${' '.repeat(Math.max(0, innerWidth - headerPlain.length))} │`
+    : boxRow(headerPlain, innerWidth, verdictTone(result.verdict), useColor);
+
+  const checkLines = describeChecks(result);
   const taskLine = `Task:   ${result.task_id} · ${result.task_type} · ${result.task_checked ? '[x] checked' : '[ ] open'}`;
   const detailLines = describeTargetDetail(result);
   const gateLine = gateHint(result);
 
-  const top = `╭${'─'.repeat(INNER_WIDTH + 2)}╮`;
-  const sep = `├${'─'.repeat(INNER_WIDTH + 2)}┤`;
-  const bottom = `╰${'─'.repeat(INNER_WIDTH + 2)}╯`;
+  const top = `╭${'─'.repeat(innerWidth + 2)}╮`;
+  const sep = `├${'─'.repeat(innerWidth + 2)}┤`;
+  const bottom = `╰${'─'.repeat(innerWidth + 2)}╯`;
 
   return [
     top,
-    boxRow(headerPlain, headerStyled),
+    headerRow,
     sep,
-    boxRow(taskLine),
-    boxRow(checkLine),
-    ...detailLines.map((line) => boxRow(line, ansi(line.startsWith('Drift:') || line.startsWith('Reason:') || line.startsWith('Scope:') ? '33' : '90', line, useColor))),
-    boxRow(gateLine, ansi(isPassingVerdict(result.verdict) ? '32' : '31', gateLine, useColor)),
+    boxRow(taskLine, innerWidth),
+    ...checkLines.map((line) => boxRow(line, innerWidth)),
+    ...detailLines.map((line) => boxRow(
+      line,
+      innerWidth,
+      line.startsWith('Drift:') || line.startsWith('Reason:') || line.startsWith('Scope:') || line.startsWith('HEAD:') ? '33' : '90',
+      useColor,
+    )),
+    boxRow(gateLine, innerWidth, isPassingVerdict(result.verdict) ? '32' : '31', useColor),
+    bottom,
+  ].join('\n');
+}
+
+/**
+ * Format an INVALID_INPUT error cleanly when --pretty is passed on verify/replay.
+ */
+export function formatPrettyError(message: string, useColor = false): string {
+  const innerWidth = boxInnerWidth();
+  const exitLabel = 'EXIT 2';
+  const left = 'SPECCOVEN · INVALID_INPUT';
+  const gap = Math.max(1, innerWidth - left.length - exitLabel.length);
+  const headerPlain = `${left}${' '.repeat(gap)}${exitLabel}`;
+  const headerStyled =
+    headerPlain.length <= innerWidth
+      ? `${ansi('1', 'SPECCOVEN', useColor)} · ${ansi('31;1', 'INVALID_INPUT', useColor)}${' '.repeat(gap)}${ansi('31;1', exitLabel, useColor)}`
+      : null;
+  const headerRow = headerStyled
+    ? `│ ${headerStyled}${' '.repeat(Math.max(0, innerWidth - headerPlain.length))} │`
+    : boxRow(headerPlain, innerWidth, '31;1', useColor);
+
+  const top = `╭${'─'.repeat(innerWidth + 2)}╮`;
+  const sep = `├${'─'.repeat(innerWidth + 2)}┤`;
+  const bottom = `╰${'─'.repeat(innerWidth + 2)}╯`;
+  return [
+    top,
+    headerRow,
+    sep,
+    boxRow(`Error:  ${message}`, innerWidth, '31', useColor),
     bottom,
   ].join('\n');
 }

@@ -5,7 +5,7 @@ import type { CheckRun, Observation, RequiredCheck, TaskBinding } from './core/e
 import { compareObservations, hasDrift, isPassingVerdict } from './core/verify.js';
 import { buildHandoff, exportSealForTask, replayFiles, replaySealFile, snapshotTask, verifyTask } from './local/actions.js';
 import { amendTaskScope, initSpecPolicy } from './local/policy.js';
-import { formatPrettyVerification } from './local/pretty.js';
+import { formatPrettyError, formatPrettyVerification } from './local/pretty.js';
 import { readReceipt, receiptPath, withRunLock, writeReceipt } from './local/receipts.js';
 import { readTaskBinding, repositoryRoot, takeObservation } from './local/repository.js';
 
@@ -128,8 +128,9 @@ function main(argv: string[]): number {
 
   if (action === 'replay') {
     const { bundle, manifest, seal } = values;
-    if (seal) {
-      if (bundle || manifest) {
+    if (seal !== undefined) {
+      if (!seal.trim()) throw new EvidenceInputError('replay --seal requires a non-empty .svg file path');
+      if (bundle !== undefined || manifest !== undefined) {
         throw new EvidenceInputError('replay accepts either --seal <file.svg> OR --bundle <file> --manifest <file>');
       }
       const { result, passing } = replaySealFile(process.cwd(), seal);
@@ -215,6 +216,11 @@ function main(argv: string[]): number {
 try {
   process.exitCode = main(process.argv.slice(2));
 } catch (error) {
-  printJson({ verdict: 'INVALID_INPUT', error: errorMessage(error) });
+  const argv = process.argv.slice(2);
+  const sub = argv[0];
+  const wantsPretty = (sub === 'verify' || sub === 'replay') && argv.includes('--pretty');
+  const useColor = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
+  if (wantsPretty) console.log(formatPrettyError(errorMessage(error), useColor));
+  else printJson({ verdict: 'INVALID_INPUT', error: errorMessage(error) });
   process.exitCode = 2;
 }

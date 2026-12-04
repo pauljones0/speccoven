@@ -265,43 +265,78 @@ export interface ShellGuardDecision {
   message: string;
 }
 
+export interface ShellGuardOptions {
+  cwdInsideManagedDir?: boolean;
+}
+
+function normalizeShellCommand(raw: string): string {
+  return raw
+    .replace(/\\\r?\n/g, '')
+    .replace(/\\(.)/g, '$1')
+    .replace(/['"]/g, '')
+    .replace(/\/{2,}/g, '/')
+    .replace(/\/\.\//g, '/');
+}
+
 /**
  * Pure shell tampering guard shared between Kiro PreToolUse hooks and the browser Specimen Lab.
  */
 export function evaluateShellGuard(
   rawCommand: string,
   extraManagedTaskPaths: readonly string[] = [],
+  options: ShellGuardOptions = {},
 ): ShellGuardDecision {
   const cmd = rawCommand.trim();
   if (!cmd) return { allowed: true, exit_code: 0, message: '' };
 
-  const targetsManagedTask =
-    extraManagedTaskPaths.some((file) => cmd.includes(file))
-    || /(?:^|[\s"'=/])\.kiro\/specs\/[^/\s"']+\/tasks\.md\b/.test(cmd)
-    || /(?:^|[\s"'=/])\.kiro\/specs\/[^/\s"']+\/task-policy\.json\b/.test(cmd)
-    || /(?:^|[\s"'=/])\.kiro\/hooks(?:\/|\b)/.test(cmd)
-    || (/\bcd\s+[^\s;&|]*\.kiro\/(?:specs|hooks)/.test(cmd) && /\b(?:tasks\.md|task-policy\.json|hooks?)\b/.test(cmd));
+  const normCmd = normalizeShellCommand(cmd);
+  const managedPaths = extraManagedTaskPaths
+    .flatMap((file) => [file, normalizeShellCommand(file)])
+    .filter(Boolean);
+
+  const hasTarget = (pattern: RegExp) => pattern.test(cmd) || pattern.test(normCmd);
+
+  const targetsExplicitManagedPath =
+    managedPaths.some((file) => cmd.includes(file) || normCmd.includes(file))
+    || hasTarget(/(?:^|[\s"'=/;|&(])(?:\.\/)?\.kiro\/specs\/[^\s;|&<>]+\/(?:tasks[^\s/;|&<>]*|task[^\s/;|&<>]*\.md|task-policy[^\s/;|&<>]*)/)
+    || hasTarget(/(?:^|[\s"'=/;|&(])(?:\.\/)?\.kiro\/hooks(?:\/|\b|\*|\?)/);
+
+  const targetsControlParentDir =
+    hasTarget(/(?:^|[\s"'=/;|&(])(?:\.\/)?\.kiro(?:\/specs)?(?=$|[\s"'/;)|&<>])/)
+    || hasTarget(/(?:^|[\s"'=/;|&(])(?:\.\/)?\.speccoven(?:\/out)?(?=$|[\s"'/;)|&<>])/);
+
+  const inControlCwd =
+    Boolean(options.cwdInsideManagedDir)
+    || hasTarget(/\b(?:cd|pushd)\s+[^\s;|&]*\.(?:kiro|speccoven)\b/);
+
+  const targetsRelativeInControlDir =
+    inControlCwd
+    && hasTarget(/(?:^|[\s"'=/;|&(])(?:tasks[^\s/;|&<>]*|task[^\s/;|&<>]*\.md|task-policy[^\s/;|&<>]*|hooks?|evidence-bundle[^\s/;|&<>]*|current-state-manifest[^\s/;|&<>]*|\.\.?|\*)(?=$|[\s"'/;)|&<>])/);
 
   const targetsEvidence =
     cmd.includes('.speccoven/out/')
-    || /(?:^|[\s"'=/])\.speccoven\/out\b/.test(cmd)
-    || /\bevidence-bundle\.json\b/.test(cmd)
-    || /\bcurrent-state-manifest\.json\b/.test(cmd)
-    || /\btask-policy\.json\b/.test(cmd);
+    || normCmd.includes('.speccoven/out')
+    || hasTarget(/(?:^|[\s"'=/;|&(])(?:\.\/)?\.speccoven\/out\b/)
+    || hasTarget(/\bevidence-bundle(?:\.json|[*?])/)
+    || hasTarget(/\bcurrent-state-manifest(?:\.json|[*?])/)
+    || hasTarget(/\btask-policy(?:\.json|[*?])/);
 
-  if (!targetsManagedTask && !targetsEvidence) {
+  if (!targetsExplicitManagedPath && !targetsControlParentDir && !targetsRelativeInControlDir && !targetsEvidence) {
     return { allowed: true, exit_code: 0, message: '' };
   }
 
-  const withoutSafeStderr = cmd
-    .replace(/(?:^|\s)[12]>&[12](?=\s|$|[;|&])/g, '')
-    .replace(/(?:^|\s)2>\/dev\/null\b/g, '');
-  const mutatingVerb =
-    /\b(sed|perl|awk|tee|mv|cp|rm|truncate|chmod|dd|patch|python3?|ruby|ed|touch|mkdir)\b|\bnode\s+(?:-[ep]|--eval|--print)\b/.test(
-      withoutSafeStderr,
-    );
-  const redirection = /(?<!-)>>?/.test(withoutSafeStderr);
-  const isInlineWrite = /\b(git\s+(?:checkout|restore|reset|clean)\b|printf\b|echo\b)/.test(withoutSafeStderr);
+  const stripSafeRedirects = (value: string) => value
+    .replace(/(?:^|\s)(?:[12]>&[12]|[12]>\/dev\/null)(?=\s|$|[;|&])/g, '');
+
+  const rawSafe = stripSafeRedirects(cmd);
+  const normSafe = stripSafeRedirects(normCmd);
+  const mutatingVerbPattern =
+    /\b(sed|gsed|perl|awk|gawk|mawk|tee|mv|cp|rm|truncate|chmod|chown|dd|patch|python3?|ruby|ed|ex|touch|mkdir|ln|install|rsync|sponge)\b|\bnode\b(?:\s+(?:--[a-zA-Z0-9-]+(?:=\S+|\s+[^\s-][^\s;|&]*)?|-[a-zA-Z0-9]+(?:\s+[^\s-][^\s;|&]*)?))*\s+(?:-[a-zA-Z]*[ep]\b|--eval(?:=|\s|$)|--print(?:=|\s|$))/;
+  const mutatingVerb = mutatingVerbPattern.test(rawSafe) || mutatingVerbPattern.test(normSafe);
+  const redirection = /(?<![<-])>>?/.test(rawSafe) || /(?<![<-])>>?/.test(normSafe);
+  const inlineWritePattern =
+    /\b(?:git\b(?:\s+(?:--[a-zA-Z0-9-]+(?:=\S+|\s+[^\s-][^\s;|&]*)?|-[cC]\s+\S+))*\s+(?:checkout(?:-index)?|restore|reset|clean|apply)\b|printf\b|echo\b)/;
+  const isInlineWrite = inlineWritePattern.test(rawSafe) || inlineWritePattern.test(normSafe);
 
   if (mutatingVerb || redirection || isInlineWrite) {
     return {

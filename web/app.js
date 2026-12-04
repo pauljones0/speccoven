@@ -60,6 +60,7 @@ const jsonInspector = byId('verifier-json-inspector');
 const verifierDownloadSeal = byId('verifier-download-seal');
 const verifierCopyProof = byId('verifier-copy-proof');
 
+const panelVerifier = byId('panel-verifier');
 let activeTab = 'lab';
 let mode = 'fixture';
 let selectedFixture = 'valid';
@@ -73,6 +74,7 @@ let currentRendered = null;
 let inputRevision = 0;
 let evaluationRevision = 0;
 let verifierVerdict = null;
+let verifierCopyProofTimer = null;
 
 function syncBodyAura(verdict) {
   if (verdict) document.body.dataset.verdict = verdict;
@@ -95,11 +97,13 @@ const labApi = initSpecimenLab({
   onInspectPair: (bundle, manifest, label) => {
     setActiveTab('verifier');
     setInputMode('upload', false);
+    if (panelVerifier) panelVerifier.dataset.proofLoaded = 'true';
     uploadedRawBundle = structuredClone(bundle);
     uploadedRawManifest = structuredClone(manifest);
     uploadedLabels = { bundle: `${label} · evidence-bundle.json`, manifest: `${label} · current-state-manifest.json` };
     updateDropStatus();
     void loadCustomPair(uploadedRawBundle, uploadedRawManifest, label);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   },
   onVerdictChange: (tab, verdict) => {
     if (activeTab === tab) syncBodyAura(verdict);
@@ -124,7 +128,8 @@ function setActiveTab(name, updateHash = true) {
   for (const panel of tabPanels) {
     panel.hidden = panel.id !== `panel-${name}`;
   }
-  if (updateHash && window.location.hash !== `#${name}` && !window.location.hash.startsWith('#proof=')) {
+  const keepProofHash = name === 'verifier' && window.location.hash.startsWith('#proof=');
+  if (updateHash && !keepProofHash && window.location.hash !== `#${name}`) {
     history.replaceState(null, '', `#${name}`);
   }
   if (name === 'fuzzer') {
@@ -184,7 +189,7 @@ function showIncomplete(title, description, tone = 'neutral') {
   simulator.disabled = true;
   simulateTarget.disabled = true;
   simulateTarget.replaceChildren();
-  simulationNote.textContent = 'Load a valid file pair or Forensic Seal SVG to simulate an edit.';
+  simulationNote.textContent = 'Load a valid file pair or Notary Seal SVG to simulate an edit.';
 }
 
 function showInputError(error) {
@@ -309,6 +314,10 @@ async function readUploadedArtifact(file) {
 }
 
 function updateDropStatus() {
+  if (uploadedLabels.bundle === 'URL #proof link' && uploadedLabels.manifest === 'URL #proof link') {
+    dropStatus.textContent = 'Loaded from #proof permalink — drop files below to replace.';
+    return;
+  }
   const parts = [];
   if (uploadedLabels.bundle) parts.push(`Bundle: ${uploadedLabels.bundle}`);
   if (uploadedLabels.manifest) parts.push(`Manifest: ${uploadedLabels.manifest}`);
@@ -389,13 +398,14 @@ async function loadInputs() {
 
   if (mode === 'upload') {
     if (!uploadedRawBundle || !uploadedRawManifest) {
-      showIncomplete('Choose both JSON files or a Seal', 'Select, drop, or paste both JSON artifacts, or drop a self-verifying .svg Forensic Seal.');
+      showIncomplete('Choose both JSON files or a Seal', 'Select, drop, or paste both JSON artifacts, or drop a self-verifying .svg Notary Seal.');
       return;
     }
-    const label = uploadedLabels.bundle?.toLowerCase().endsWith('.svg') ? `Forensic Seal (${uploadedLabels.bundle})` : 'Uploaded / pasted JSON';
+    const label = uploadedLabels.bundle?.toLowerCase().endsWith('.svg') ? `Notary Seal (${uploadedLabels.bundle})` : 'Uploaded / pasted JSON';
     await loadCustomPair(uploadedRawBundle, uploadedRawManifest, label);
     return;
   }
+  if (panelVerifier) delete panelVerifier.dataset.proofLoaded;
 
   showIncomplete('Reading inputs', 'Loading the receipt and current-state manifest.');
   try {
@@ -465,7 +475,7 @@ async function processFileList(files) {
       nextManifest = artifact.data;
       nextManifestLabel = file.name;
     } else {
-      throw new Error(`${file.name} is neither a SpecCoven bundle, current-state manifest, nor Forensic Seal.`);
+      throw new Error(`${file.name} is neither a SpecCoven bundle, current-state manifest, nor Notary Seal.`);
     }
   }
 
@@ -483,6 +493,7 @@ async function handleHashRoute(hashStr) {
     try {
       const proof = await decodeProofHash(hashStr);
       if (proof) {
+        if (panelVerifier) panelVerifier.dataset.proofLoaded = 'true';
         uploadedRawBundle = proof.bundle;
         uploadedRawManifest = proof.manifest;
         uploadedLabels = { bundle: 'URL #proof link', manifest: 'URL #proof link' };
@@ -617,6 +628,8 @@ dropzonePicker?.addEventListener('change', async () => {
     await processFileList(files);
   } catch (error) {
     showInputError(error);
+  } finally {
+    dropzonePicker.value = '';
   }
 });
 
@@ -680,19 +693,22 @@ verifierDownloadSeal?.addEventListener('click', () => {
 
 verifierCopyProof?.addEventListener('click', async () => {
   if (!currentRendered) return;
+  clearTimeout(verifierCopyProofTimer);
   try {
     const hash = await encodeProofHash(currentRendered.bundle, currentRendered.manifest);
     const url = `${window.location.origin}${window.location.pathname}${hash}`;
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(url);
-      verifierCopyProof.textContent = 'Copied #proof Link';
-      setTimeout(() => { verifierCopyProof.textContent = 'Copy #proof Link'; }, 1600);
+      verifierCopyProof.textContent = 'Copied #proof link';
+      verifierCopyProofTimer = setTimeout(() => { verifierCopyProof.textContent = 'Copy #proof link'; }, 1600);
     } else {
       window.location.hash = hash;
+      verifierCopyProof.textContent = 'Updated URL hash';
+      verifierCopyProofTimer = setTimeout(() => { verifierCopyProof.textContent = 'Copy #proof link'; }, 1600);
     }
   } catch {
     verifierCopyProof.textContent = 'Copy unavailable';
-    setTimeout(() => { verifierCopyProof.textContent = 'Copy #proof Link'; }, 1600);
+    verifierCopyProofTimer = setTimeout(() => { verifierCopyProof.textContent = 'Copy #proof link'; }, 1600);
   }
 });
 

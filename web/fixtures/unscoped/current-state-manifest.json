@@ -3,7 +3,7 @@
   "tasks_file": ".kiro/specs/demo/tasks.md",
   "task_id": "T-01",
   "task_type": "code",
-  "git_base_commit": "47fdf26bb25612e4ecb759a177e58808fb36034e",
+  "git_base_commit": "0557a634f8359429b21f1ca20386f43e8e67e74c",
   "declared_scope": [
     "package.json",
     "src/",
@@ -16,7 +16,7 @@
       "command": "npm test"
     }
   ],
-  "commit_sha": "46e4423053175a96300c8c1066b86718227e5a69",
+  "commit_sha": "f9521de813c348c33fb09c9381958505f246e2e7",
   "working_tree_file_hashes": [
     {
       "path": ".kiro/specs/demo/tasks.md",

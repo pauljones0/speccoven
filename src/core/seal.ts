@@ -18,6 +18,7 @@ interface SealPayload {
 
 function escapeXml(value: string): string {
   return value
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -26,21 +27,44 @@ function escapeXml(value: string): string {
 }
 
 function unescapeXml(value: string): string {
-  return value
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&');
+  const map: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+  return value.replace(/&(lt|gt|quot|apos|amp);/g, (_, name: string) => map[name] ?? `&${name};`);
+}
+
+function clampEnd(value: string, maxLen: number): string {
+  const clean = value.replace(/[\r\n\t]+/g, ' ');
+  if (clean.length <= maxLen) return clean;
+  if (maxLen <= 3) return clean.slice(0, maxLen);
+  return `${clean.slice(0, maxLen - 3)}...`;
+}
+
+function clampMiddle(value: string, maxLen: number): string {
+  const clean = value.replace(/[\r\n\t]+/g, ' ');
+  if (clean.length <= maxLen) return clean;
+  if (maxLen <= 7) return clampEnd(clean, maxLen);
+  const headLen = Math.ceil((maxLen - 3) / 2);
+  const tailLen = Math.floor((maxLen - 3) / 2);
+  return `${clean.slice(0, headLen)}...${clean.slice(clean.length - tailLen)}`;
 }
 
 function renderDigestRow(result: VerificationResult, manifest: CurrentManifest): string {
   const mono = "'iA Writer Mono S', 'SFMono-Regular', ui-monospace, Menlo, monospace";
-  const stale = result.checks.find((c) => c.status === 'STALE' && c.file_drift.length > 0);
+  const stale = result.verdict === 'STALE_EVIDENCE'
+    ? result.checks.find((c) => c.status === 'STALE' && c.file_drift.length > 0)
+    : undefined;
   if (stale && stale.status === 'STALE') {
     const first = stale.file_drift[0];
-    const beforeSha = first.recorded?.sha256 ?? null;
-    const afterSha = first.current?.sha256 ?? null;
+    const beforeSha = first.recorded?.comparison_sha256 ?? first.recorded?.sha256 ?? null;
+    const afterSha = first.current?.comparison_sha256 ?? first.current?.sha256 ?? null;
+    if (beforeSha !== null && beforeSha === afterSha && first.recorded?.mode !== first.current?.mode) {
+      return [
+        `  <text x="32" y="154" fill="#595751" font-family="${mono}" font-size="10.5" letter-spacing="0.8">MODE</text>`,
+        `  <text x="92" y="154" fill="#141413" font-family="${mono}" font-size="12" font-weight="700">${escapeXml(first.recorded?.mode ?? 'missing')}</text>`,
+        `  <text x="156" y="154" fill="#595751" font-family="${mono}" font-size="11.5">-&gt;</text>`,
+        `  <text x="186" y="154" fill="#9A3412" font-family="${mono}" font-size="10.5" letter-spacing="0.8">AFTER</text>`,
+        `  <text x="238" y="154" fill="#9F1239" font-family="${mono}" font-size="12" font-weight="700">${escapeXml(first.current?.mode ?? 'deleted')}  DRIFT</text>`,
+      ].join('\n');
+    }
     const beforeLead = beforeSha ? beforeSha.slice(0, 8) : 'missing';
     const beforeTail = beforeSha ? beforeSha.slice(8, 16) : '';
     const afterLead = afterSha ? afterSha.slice(0, 8) : 'deleted';
@@ -53,12 +77,22 @@ function renderDigestRow(result: VerificationResult, manifest: CurrentManifest):
       `  <text x="318" y="154" fill="#9F1239" font-family="${mono}" font-size="12" font-weight="700">${escapeXml(afterLead)}<tspan fill="#595751" font-weight="400">${escapeXml(afterTail)}</tspan>  DRIFT</text>`,
     ].join('\n');
   }
-  const primaryFile = manifest.working_tree_file_hashes[0];
-  const digest = primaryFile?.comparison_sha256 ?? primaryFile?.sha256 ?? manifest.commit_sha;
-  const pathText = primaryFile ? primaryFile.path : 'HEAD';
+  const byPath = new Map(manifest.working_tree_file_hashes.map((entry) => [entry.path, entry]));
+  const preferredPath =
+    result.unscoped_paths[0]
+    ?? result.changed_paths[0]
+    ?? manifest.working_tree_file_hashes.find((entry) => entry.path !== manifest.tasks_file)?.path
+    ?? manifest.working_tree_file_hashes[0]?.path;
+  const primaryFile = preferredPath ? byPath.get(preferredPath) : undefined;
+  const digest = primaryFile
+    ? (primaryFile.comparison_sha256 ?? primaryFile.sha256 ?? 'deleted')
+    : manifest.commit_sha;
+  const pathText = clampMiddle(primaryFile ? primaryFile.path : 'HEAD', 48);
+  const digestLead = digest === 'deleted' ? 'deleted' : digest.slice(0, 8);
+  const digestTail = digest === 'deleted' ? '' : digest.slice(8, 20);
   return [
     `  <text x="32" y="154" fill="#595751" font-family="${mono}" font-size="10.5" letter-spacing="0.8">SHA-256</text>`,
-    `  <text x="102" y="154" fill="#141413" font-family="${mono}" font-size="11.5">${escapeXml(pathText)}  <tspan font-weight="700">${escapeXml(digest.slice(0, 8))}</tspan><tspan fill="#595751">${escapeXml(digest.slice(8, 20))}</tspan></text>`,
+    `  <text x="102" y="154" fill="#141413" font-family="${mono}" font-size="11.5">${escapeXml(pathText)}  <tspan font-weight="700">${escapeXml(digestLead)}</tspan><tspan fill="#595751">${escapeXml(digestTail)}</tspan></text>`,
   ].join('\n');
 }
 
@@ -78,28 +112,37 @@ function verdictPalette(verdict: Verdict): { stroke: string; bg: string; label: 
 
 function summarizeDrift(result: VerificationResult): string {
   if (result.verdict === 'UNSCOPED_EDIT' && result.unscoped_paths.length) {
-    return `Unscoped edit: ${result.unscoped_paths.slice(0, 2).join(', ')}${result.unscoped_paths.length > 2 ? ' ...' : ''}`;
+    const joined = result.unscoped_paths.slice(0, 2).join(', ');
+    return clampEnd(`Unscoped edit: ${joined}${result.unscoped_paths.length > 2 ? ' ...' : ''}`, 78);
   }
   const failed = result.checks.find((c) => c.status === 'FAILED' || c.status === 'NO_RUN' || c.status === 'UNSTABLE');
   if (failed) {
     const code = failed.status === 'FAILED' ? ` (exit ${failed.exit_code ?? failed.signal ?? 'err'})` : '';
-    return `Check ${failed.check_id}: ${failed.status}${code}`;
+    return clampEnd(`Check ${failed.check_id}: ${failed.status}${code}`, 78);
   }
   const stale = result.checks.find((c) => c.status === 'STALE');
   if (stale && stale.status === 'STALE') {
     if (stale.file_drift.length) {
       const [first] = stale.file_drift;
-      const before = first.recorded?.sha256 ? first.recorded.sha256.slice(0, 8) : 'missing';
-      const after = first.current?.sha256 ? first.current.sha256.slice(0, 8) : 'missing';
-      return `Drift in ${first.path}: ${before} -> ${after}`;
+      const beforeSha = first.recorded?.comparison_sha256 ?? first.recorded?.sha256 ?? null;
+      const afterSha = first.current?.comparison_sha256 ?? first.current?.sha256 ?? null;
+      if (beforeSha !== null && beforeSha === afterSha && first.recorded?.mode !== first.current?.mode) {
+        return clampEnd(`Mode drift in ${clampMiddle(first.path, 40)}: ${first.recorded?.mode ?? 'missing'} -> ${first.current?.mode ?? 'deleted'}`, 78);
+      }
+      const before = beforeSha ? beforeSha.slice(0, 8) : 'missing';
+      const after = afterSha ? afterSha.slice(0, 8) : 'deleted';
+      return clampEnd(`Drift in ${clampMiddle(first.path, 42)}: ${before} -> ${after}`, 78);
     }
     if (stale.commit_drift) {
       return `HEAD drift: ${stale.commit_drift.recorded.slice(0, 8)} -> ${stale.commit_drift.current.slice(0, 8)}`;
     }
   }
-  return result.changed_paths.length
-    ? `${result.checks.length} check(s) current · ${result.changed_paths.length} scoped file(s)`
-    : 'All watched SHA-256 digests match HEAD';
+  return clampEnd(
+    result.changed_paths.length
+      ? `${result.checks.length} check(s) current · ${result.changed_paths.length} scoped file(s)`
+      : 'All watched SHA-256 digests match HEAD',
+    78,
+  );
 }
 
 /**

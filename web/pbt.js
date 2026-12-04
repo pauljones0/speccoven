@@ -351,6 +351,7 @@ async function runSuite(seed, caseCount) {
 }
 
 export function initFuzzer({ onVerdictChange, isTabActive }) {
+  const form = document.getElementById('pbt-form');
   const seedInput = document.getElementById('pbt-seed');
   const countSelect = document.getElementById('pbt-count');
   const runBtn = document.getElementById('pbt-run-btn');
@@ -480,9 +481,16 @@ export function initFuzzer({ onVerdictChange, isTabActive }) {
     }
   }
 
-  runBtn.addEventListener('click', () => {
-    void execute();
-  });
+  if (form) {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      void execute();
+    });
+  } else {
+    runBtn.addEventListener('click', () => {
+      void execute();
+    });
+  }
 
   return {
     ensureInitialRun: () => {

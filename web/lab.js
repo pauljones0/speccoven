@@ -41,6 +41,7 @@ const SPECIMENS = {
     entrySource: 'src/auth.js',
     entryTest: 'test/auth.js',
     testCommand: 'npm test',
+    sneakLabel: 'Flip && → ||',
     sneakDescription: 'Sneak 1-line RBAC bug (&& -> || in src/auth.js)',
     unscopedPath: 'infra/iam-policy.json',
     unscopedBody: '{\n  "allowWildcardAdmin": true\n}\n',
@@ -97,6 +98,7 @@ const SPECIMENS = {
     entrySource: 'src/pricing.js',
     entryTest: 'test/pricing.js',
     testCommand: 'npm test',
+    sneakLabel: 'Flip min → max',
     sneakDescription: 'Sneak 1-line margin bug (Math.min -> Math.max)',
     unscopedPath: 'config/stripe-webhook.json',
     unscopedBody: '{\n  "skipSignatureCheck": true\n}\n',
@@ -152,6 +154,7 @@ const SPECIMENS = {
     entrySource: 'src/greet.js',
     entryTest: 'test/greet.js',
     testCommand: 'npm test',
+    sneakLabel: "Swap 'world' → 'friend'",
     sneakDescription: "Sneak copy tweak ('world' -> 'friend')",
     unscopedPath: 'notes.txt',
     unscopedBody: 'Scratch notes written outside declared_scope.\n',
@@ -288,6 +291,9 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     editor: document.getElementById('lab-editor'),
     editorStatus: document.getElementById('lab-editor-status'),
     taskTypeSelect: document.getElementById('lab-task-type'),
+    optionsBtn: document.getElementById('lab-options-btn'),
+    optionsDrawer: document.getElementById('lab-options-drawer'),
+    sneakBtn: root.querySelector('[data-lab-action="sneak-edit"]'),
     specimenBtns: [...document.querySelectorAll('.specimen-btn[data-specimen]')],
     uncheckBtn: document.getElementById('lab-uncheck-btn'),
     autoDemoBtn: document.getElementById('lab-auto-demo-btn'),
@@ -307,6 +313,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     amendmentOwner: document.getElementById('lab-amendment-owner'),
     amendmentReason: document.getElementById('lab-amendment-reason'),
     amendmentForm: document.getElementById('lab-amendment-form'),
+    sealDetails: document.getElementById('lab-seal-details'),
     downloadSeal: document.getElementById('lab-download-seal'),
     sealPreview: document.getElementById('lab-seal-preview'),
     copyReceipt: document.getElementById('lab-copy-receipt'),
@@ -322,6 +329,8 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
   let activeWorker = null;
   let demoToken = 0;
   let demoRunning = false;
+  let copyReceiptTimer = null;
+  let copyProofTimer = null;
 
   function terminateActiveWorker() {
     if (activeWorker) {
@@ -548,6 +557,9 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
   }
 
   function renderFileTree() {
+    const focusedPath = dom.fileTree.contains(document.activeElement)
+      ? document.activeElement?.dataset?.path ?? null
+      : null;
     const binding = currentBinding();
     const scope = effectiveScope(binding);
     const changedSet = new Set(computeChangedPaths());
@@ -573,6 +585,10 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       return btn;
     });
     dom.fileTree.replaceChildren(...items);
+    if (focusedPath) {
+      const target = items.find((btn) => btn.dataset.path === focusedPath);
+      target?.focus({ preventScroll: true });
+    }
   }
 
   function syncEditor() {
@@ -581,9 +597,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     if (dom.editor.value !== content) dom.editor.value = content;
     const isReadonly = state.selectedPath === 'package.json';
     dom.editor.readOnly = isReadonly;
-    dom.editorStatus.textContent = isReadonly
-      ? `Read-only (${state.specimen.testCommand})`
-      : 'SHA-256 live';
+    dom.editorStatus.textContent = isReadonly ? 'Read-only' : 'SHA-256 live';
   }
 
   function mcpWireEnvelope(id, name, args, resultPayload) {
@@ -628,6 +642,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     });
     dom.uncheckBtn.hidden = !isChecked;
     dom.taskTypeSelect.value = state.taskType;
+    if (dom.sneakBtn) dom.sneakBtn.textContent = state.specimen.sneakLabel;
     updateSpecimenSwitcher();
 
     dom.workerOutput.textContent = state.workerLog;
@@ -755,14 +770,14 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       }
 
       const cleanCallout = isPassingVerdict(result.verdict)
-        ? `All ${manifest.working_tree_file_hashes.length} watched SHA-256 digests match ${state.specimen.entryTest} Run #${bundle.check_runs.length || 1}. Click "Flip && -> ||" or edit code directly to see drift caught.`
+        ? `All ${manifest.working_tree_file_hashes.length} watched SHA-256 digests match ${state.specimen.entryTest} Run #${bundle.check_runs.length || 1}. Click "${state.specimen.sneakLabel}" or edit code directly to see drift caught.`
         : null;
       renderFileFindings(dom.filesList, dom.fileSection, result, manifest, sourceDiffs, cleanCallout);
       renderJsonInspector(dom.jsonInspector, bundle, manifest);
       renderFileTree();
       renderControls(result, manifest);
       syncLimbTelemetry(result);
-      if (dom.sealPreview) {
+      if (dom.sealPreview && (!dom.sealDetails || dom.sealDetails.open)) {
         const sealSvg = renderForensicSealSvg(bundle, manifest, result);
         dom.sealPreview.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sealSvg)}`;
       }
@@ -924,10 +939,13 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       result,
     );
     if (!decision.allowed) {
+      const summary = result.verdict === 'VERIFICATION_ONLY_PASS'
+        ? 'Blocked on VERIFICATION_ONLY_PASS — handoff requires a VALID code task.'
+        : `Blocked on ${result.verdict} — rerun checks until VALID to unlock T-02.`;
       state.handoffEvent = {
         allowed: false,
         exitCode: 1,
-        summary: `Blocked on ${result.verdict} — rerun checks until VALID to unlock T-02.`,
+        summary,
         payload: decision.payload,
       };
     } else {
@@ -1134,7 +1152,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     if (chk?.status === 'STALE' && chk.file_drift?.length) {
       const d = chk.file_drift[0];
       lines.push(row(`Drift:  ${d.path}`));
-      lines.push(row(`        before ${d.recorded?.sha256?.slice(0, 12) ?? 'missing'}  ->  after ${d.current?.sha256?.slice(0, 12) ?? 'missing'}`));
+      lines.push(row(`        before ${d.recorded?.sha256?.slice(0, 12) ?? 'missing'}  ->  after ${d.current?.sha256?.slice(0, 12) ?? 'deleted'}`));
     } else if (result.unscoped_paths?.length) {
       lines.push(row(`Scope:  ${result.unscoped_paths.slice(0, 2).join(', ')}`));
     } else {
@@ -1159,35 +1177,62 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       clearDemoPulse();
       if (!state.latestResult || !state.latestBundle || !state.latestManifest) return;
       const card = formatLabReceiptCard(state.latestResult, state.latestBundle, state.latestManifest);
+      clearTimeout(copyReceiptTimer);
       try {
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(card);
-          dom.copyReceipt.textContent = 'Copied Receipt';
-          setTimeout(() => { dom.copyReceipt.textContent = 'Copy Receipt Card'; }, 1600);
+          dom.copyReceipt.textContent = 'Copied receipt';
+        } else {
+          dom.copyReceipt.textContent = 'Clipboard unavailable';
         }
       } catch {
         dom.copyReceipt.textContent = 'Copy unavailable';
-        setTimeout(() => { dom.copyReceipt.textContent = 'Copy Receipt Card'; }, 1600);
       }
+      copyReceiptTimer = setTimeout(() => { dom.copyReceipt.textContent = 'Copy receipt'; }, 1600);
     });
   }
 
   dom.copyProof.addEventListener('click', async () => {
     clearDemoPulse();
     if (!state.latestBundle || !state.latestManifest) return;
+    clearTimeout(copyProofTimer);
     try {
       const hash = await encodeProofHash(state.latestBundle, state.latestManifest);
       const url = `${window.location.origin}${window.location.pathname}${hash}`;
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
-        dom.copyProof.textContent = 'Copied #proof Link';
-        setTimeout(() => { dom.copyProof.textContent = 'Copy #proof Link'; }, 1600);
+        dom.copyProof.textContent = 'Copied #proof link';
+        copyProofTimer = setTimeout(() => { dom.copyProof.textContent = 'Copy #proof link'; }, 1600);
       } else {
         window.location.hash = hash;
+        dom.copyProof.textContent = 'Updated URL hash';
+        copyProofTimer = setTimeout(() => { dom.copyProof.textContent = 'Copy #proof link'; }, 1600);
       }
     } catch {
       dom.copyProof.textContent = 'Copy unavailable';
-      setTimeout(() => { dom.copyProof.textContent = 'Copy #proof Link'; }, 1600);
+      copyProofTimer = setTimeout(() => { dom.copyProof.textContent = 'Copy #proof link'; }, 1600);
+    }
+  });
+
+  if (dom.optionsBtn && dom.optionsDrawer) {
+    dom.optionsBtn.addEventListener('click', () => {
+      const nextOpen = dom.optionsDrawer.hidden;
+      dom.optionsDrawer.hidden = !nextOpen;
+      dom.optionsBtn.setAttribute('aria-expanded', String(nextOpen));
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !dom.optionsDrawer.hidden) {
+        dom.optionsDrawer.hidden = true;
+        dom.optionsBtn.setAttribute('aria-expanded', 'false');
+        dom.optionsBtn.focus();
+      }
+    });
+  }
+
+  dom.sealDetails?.addEventListener('toggle', () => {
+    if (dom.sealDetails.open && dom.sealPreview && state.latestBundle && state.latestManifest && state.latestResult) {
+      const sealSvg = renderForensicSealSvg(state.latestBundle, state.latestManifest, state.latestResult);
+      dom.sealPreview.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sealSvg)}`;
     }
   });
 

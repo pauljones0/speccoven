@@ -54,6 +54,8 @@ p { line-height: 1.5; }
 
 .sr-only {
   position: absolute;
+  left: 0;
+  top: 0;
   width: 1px;
   height: 1px;
   padding: 0;
@@ -308,15 +310,9 @@ button { cursor: pointer; }
 
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* Subtle Options Disclosure */
-.more-controls {
+/* Subtle Options Toggle & Drawer */
+.options-toggle {
   margin-left: auto;
-  display: contents;
-}
-
-.more-controls > summary {
-  margin-left: auto;
-  list-style: none;
   cursor: pointer;
   padding: 0.32rem 0.62rem;
   border-radius: 4px;
@@ -326,19 +322,22 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   color: var(--muted);
   user-select: none;
 }
-.more-controls > summary::-webkit-details-marker { display: none; }
-.more-controls > summary:hover { color: var(--ink); border-color: var(--border-strong); }
-.more-controls[open] > summary { color: var(--ink); background: var(--surface-recess); border-color: var(--border-strong); }
+.options-toggle:hover { color: var(--ink); border-color: var(--border-strong); }
+.options-toggle[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--surface-recess);
+  border-color: var(--border-strong);
+}
 
 .more-controls-drawer {
-  flex: 1 0 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.65rem 1.15rem;
-  padding-top: 0.62rem;
-  margin-top: 0.15rem;
-  border-top: 1px solid var(--border);
+  padding: 0.58rem 0.78rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }
 
 .drawer-group {
@@ -429,39 +428,36 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .editor-tabs-bar {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.25rem 0.5rem;
   min-height: 2.4rem;
-  padding: 0 0.85rem;
+  padding: 0 0.75rem;
   border-bottom: 1px solid var(--border);
   background: #FAF8F4;
 }
 
 .file-tabs {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
   align-items: stretch;
-  gap: 0.15rem;
+  gap: 0.1rem 0.25rem;
   min-height: 2.35rem;
   min-width: 0;
 }
-.file-tabs::-webkit-scrollbar { display: none; }
 
 .tree-file {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: 0.34rem;
-  padding: 0.56rem 0.42rem;
+  gap: 0.28rem;
+  padding: 0.52rem 0.34rem;
   border: 0;
   border-bottom: 1.5px solid transparent;
   background: transparent;
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   white-space: nowrap;
   transition: color 140ms ease, border-color 140ms ease;
 }
@@ -505,6 +501,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .code-editor:read-only {
   background: #FAF8F4;
   color: var(--muted);
+}
+.code-editor:focus-visible,
+.sheet-disclosure > summary:focus-visible,
+.mcp-wiretap > summary:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Clean Hairline Ledger for Worker, Gate, Handoff, MCP */
@@ -812,7 +813,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border: 1px solid var(--border);
   background: #FAF8F4;
 }
-.provenance-svg { display: block; width: 100%; min-width: 28rem; height: auto; }
+.provenance-svg { display: block; height: 5.125rem; width: auto; min-width: 100%; margin-inline: auto; }
 .pg-connector { fill: none; stroke: var(--border-strong); stroke-width: 1.25; }
 .pg-ring { fill: #FFFFFF; stroke-width: 1.5; }
 .pg-title { fill: var(--ink); font-size: 10.5px; font-weight: 600; font-family: var(--font-mono); }
@@ -967,10 +968,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   line-height: 1.5;
   overflow-x: auto;
 }
-.diff-line { white-space: pre; padding-inline: 0.28rem; border-radius: 2px; }
+.diff-line { white-space: pre; min-width: max-content; padding-inline: 0.28rem; border-radius: 2px; }
 .diff-line-del { background: var(--bad-bg); color: var(--bad); }
 .diff-line-add { background: var(--good-bg); color: var(--good); }
 .diff-line-ctx { color: var(--muted); }
+.verifier-diff-note { margin-top: 0.48rem; font-size: 0.78rem; }
 
 /* Forensic Verifier Workbench */
 .workbench { display: grid; grid-template-columns: minmax(17.5rem, 0.82fr) minmax(0, 1.78fr); align-items: start; gap: 1.25rem; }
@@ -1042,7 +1044,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .upload-fields > * { min-width: 0; }
 .upload-fields label { font-size: 0.82rem; font-weight: 600; }
 .upload-fields label code { display: block; color: var(--muted); font-weight: 400; font-size: 0.72rem; margin-top: 0.1rem; }
-.upload-fields input[type="file"] {
+.upload-fields input[type="file"]:not(.sr-only) {
   display: block;
   width: 100%;
   margin-bottom: 0.28rem;
@@ -1053,7 +1055,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   color: var(--muted);
   font-size: 0.79rem;
 }
-.upload-fields input[type="file"]::file-selector-button {
+.upload-fields input[type="file"]:not(.sr-only)::file-selector-button {
   border: 1px solid var(--border-strong);
   border-radius: 3px;
   background: var(--surface);
@@ -1171,12 +1173,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   max-width: 78ch;
 }
 
-@media (min-width: 62.01rem) {
+@media (min-width: 62.01rem) and (min-height: 52rem) {
   .lab-left, .workbench > .inputs { position: sticky; top: 1rem; }
 }
 
 @media (max-width: 62rem) {
   .lab-grid, .workbench { grid-template-columns: 1fr; }
+  #panel-verifier[data-proof-loaded="true"] .results { order: -1; }
 }
 
 @media (max-width: 46rem) {
@@ -1188,6 +1191,16 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
     padding-inline: 0.95rem;
   }
   .fuzzer-form { width: 100%; }
+}
+
+@media (max-width: 30rem) {
+  .wrapper { width: calc(100% - 1.25rem); }
+  .topbar-inner { gap: 0.4rem 0.65rem; min-height: 3rem; }
+  .wordmark { font-size: 1.08rem; }
+  .topbar-right { gap: 0.65rem; }
+  .workspace-tabs { gap: 0.65rem; }
+  .workspace-tabs button { font-size: 0.82rem; padding: 0.38rem 0.05rem; }
+  .source-link { font-size: 0.78rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
