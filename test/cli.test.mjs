@@ -664,14 +664,14 @@ test('hook rejects direct tool forgery on receipts/policies/hooks, 1> redirectio
   assert.ok(existsSync(join(symParent, 'real-dir', 'my-seal.svg')));
 });
 
-test('verify and replay support --pretty Unicode card output alongside obsidian DNA SVG seals', (t) => {
+test('verify and replay support --pretty Unicode card output alongside archival paper notary SVG seals', (t) => {
   const repo = fixture(t);
   repo.run();
 
   const sealRes = repo.cli(['seal', '--task', 'T-01']).json;
   const sealSvg = readFileSync(join(repo.root, sealRes.seal_path), 'utf8');
-  assert.match(sealSvg, /<pattern id="sc-grid"/);
-  assert.match(sealSvg, /DIGEST DNA/);
+  assert.match(sealSvg, /#FAF8F4/);
+  assert.match(sealSvg, /NOTARY SEAL/);
 
   const replayPretty = spawnSync(process.execPath, [executable, 'replay', '--seal', sealRes.seal_path, '--pretty'], {
     cwd: repo.root,

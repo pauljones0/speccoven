@@ -34,73 +34,56 @@ function unescapeXml(value: string): string {
     .replace(/&amp;/g, '&');
 }
 
-const DNA_PALETTE = [
-  '#38bdf8', '#22d3ee', '#2dd4bf', '#10b981',
-  '#34d399', '#84cc16', '#facc15', '#f59e0b',
-  '#fb923c', '#f97316', '#f43f5e', '#fb7185',
-  '#a78bfa', '#818cf8', '#60a5fa', '#e4e4e7',
-];
-
-function dnaStripRects(sha256: string | null | undefined, startX: number, startY: number): string {
-  const blocks: string[] = [];
-  for (let i = 0; i < 8; i += 1) {
-    const hexChar = sha256 && sha256.length >= (i + 1) * 8 ? sha256[i * 8] : '';
-    const idx = parseInt(hexChar, 16);
-    const fill = Number.isNaN(idx) ? '#27272a' : DNA_PALETTE[idx];
-    const x = startX + i * 16;
-    blocks.push(`<rect x="${x}" y="${startY}" width="13" height="10" rx="2" fill="${fill}"/>`);
-  }
-  return blocks.join('');
-}
-
-function renderDnaRow(result: VerificationResult, manifest: CurrentManifest): string {
+function renderDigestRow(result: VerificationResult, manifest: CurrentManifest): string {
+  const mono = "'iA Writer Mono S', 'SFMono-Regular', ui-monospace, Menlo, monospace";
   const stale = result.checks.find((c) => c.status === 'STALE' && c.file_drift.length > 0);
   if (stale && stale.status === 'STALE') {
     const first = stale.file_drift[0];
     const beforeSha = first.recorded?.sha256 ?? null;
     const afterSha = first.current?.sha256 ?? null;
+    const beforeLead = beforeSha ? beforeSha.slice(0, 8) : 'missing';
+    const beforeTail = beforeSha ? beforeSha.slice(8, 16) : '';
+    const afterLead = afterSha ? afterSha.slice(0, 8) : 'deleted';
+    const afterTail = afterSha ? afterSha.slice(8, 16) : '';
     return [
-      '  <text x="32" y="155" fill="#71717a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="0.8">BEFORE</text>',
-      `  ${dnaStripRects(beforeSha, 86, 146)}`,
-      `  <text x="220" y="155" fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">${escapeXml(beforeSha ? beforeSha.slice(0, 8) : 'missing')}</text>`,
-      '  <text x="302" y="155" fill="#71717a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">-&gt;</text>',
-      '  <text x="330" y="155" fill="#f59e0b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="0.8">AFTER</text>',
-      `  ${dnaStripRects(afterSha, 378, 146)}`,
-      `  <text x="512" y="155" fill="#fcd34d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">${escapeXml(afterSha ? afterSha.slice(0, 8) : 'deleted')} DRIFT</text>`,
+      `  <text x="32" y="154" fill="#595751" font-family="${mono}" font-size="10.5" letter-spacing="0.8">BEFORE</text>`,
+      `  <text x="92" y="154" fill="#141413" font-family="${mono}" font-size="12" font-weight="700">${escapeXml(beforeLead)}<tspan fill="#595751" font-weight="400">${escapeXml(beforeTail)}</tspan></text>`,
+      `  <text x="236" y="154" fill="#595751" font-family="${mono}" font-size="11.5">-&gt;</text>`,
+      `  <text x="266" y="154" fill="#9A3412" font-family="${mono}" font-size="10.5" letter-spacing="0.8">AFTER</text>`,
+      `  <text x="318" y="154" fill="#9F1239" font-family="${mono}" font-size="12" font-weight="700">${escapeXml(afterLead)}<tspan fill="#595751" font-weight="400">${escapeXml(afterTail)}</tspan>  DRIFT</text>`,
     ].join('\n');
   }
   const primaryFile = manifest.working_tree_file_hashes[0];
   const digest = primaryFile?.comparison_sha256 ?? primaryFile?.sha256 ?? manifest.commit_sha;
-  const label = primaryFile ? `${primaryFile.path} · ${digest.slice(0, 12)}` : `HEAD · ${manifest.commit_sha.slice(0, 12)}`;
+  const pathText = primaryFile ? primaryFile.path : 'HEAD';
   return [
-    '  <text x="32" y="155" fill="#71717a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="0.8">DIGEST DNA</text>',
-    `  ${dnaStripRects(digest, 118, 146)}`,
-    `  <text x="256" y="155" fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">${escapeXml(label)}</text>`,
+    `  <text x="32" y="154" fill="#595751" font-family="${mono}" font-size="10.5" letter-spacing="0.8">SHA-256</text>`,
+    `  <text x="102" y="154" fill="#141413" font-family="${mono}" font-size="11.5">${escapeXml(pathText)}  <tspan font-weight="700">${escapeXml(digest.slice(0, 8))}</tspan><tspan fill="#595751">${escapeXml(digest.slice(8, 20))}</tspan></text>`,
   ].join('\n');
 }
 
 function verdictPalette(verdict: Verdict): { stroke: string; bg: string; label: string } {
   switch (verdict) {
     case 'VALID':
-      return { stroke: '#10b981', bg: '#06261d', label: '#6ee7b7' };
+      return { stroke: '#C2DEC9', bg: '#EEF6F0', label: '#166534' };
     case 'VERIFICATION_ONLY_PASS':
-      return { stroke: '#38bdf8', bg: '#082032', label: '#7dd3fc' };
+      return { stroke: '#C5D7FB', bg: '#EFF4FE', label: '#1D4ED8' };
     case 'UNSCOPED_EDIT':
-      return { stroke: '#f43f5e', bg: '#2b0914', label: '#fda4af' };
+      return { stroke: '#EEC4CE', bg: '#FDF2F4', label: '#9F1239' };
     case 'STALE_EVIDENCE':
     case 'MISSING_EVIDENCE':
-      return { stroke: '#f59e0b', bg: '#271706', label: '#fcd34d' };
+      return { stroke: '#EDCCB3', bg: '#FDF4EC', label: '#9A3412' };
   }
 }
 
 function summarizeDrift(result: VerificationResult): string {
   if (result.verdict === 'UNSCOPED_EDIT' && result.unscoped_paths.length) {
-    return `UNSCOPED: ${result.unscoped_paths.slice(0, 2).join(', ')}${result.unscoped_paths.length > 2 ? ' ...' : ''}`;
+    return `Unscoped edit: ${result.unscoped_paths.slice(0, 2).join(', ')}${result.unscoped_paths.length > 2 ? ' ...' : ''}`;
   }
   const failed = result.checks.find((c) => c.status === 'FAILED' || c.status === 'NO_RUN' || c.status === 'UNSTABLE');
   if (failed) {
     const code = failed.status === 'FAILED' ? ` (exit ${failed.exit_code ?? failed.signal ?? 'err'})` : '';
-    return `CHECK ${failed.check_id}: ${failed.status}${code}`;
+    return `Check ${failed.check_id}: ${failed.status}${code}`;
   }
   const stale = result.checks.find((c) => c.status === 'STALE');
   if (stale && stale.status === 'STALE') {
@@ -108,15 +91,15 @@ function summarizeDrift(result: VerificationResult): string {
       const [first] = stale.file_drift;
       const before = first.recorded?.sha256 ? first.recorded.sha256.slice(0, 8) : 'missing';
       const after = first.current?.sha256 ? first.current.sha256.slice(0, 8) : 'missing';
-      return `DRIFT ${first.path}: ${before} -> ${after}`;
+      return `Drift in ${first.path}: ${before} -> ${after}`;
     }
     if (stale.commit_drift) {
-      return `HEAD DRIFT: ${stale.commit_drift.recorded.slice(0, 8)} -> ${stale.commit_drift.current.slice(0, 8)}`;
+      return `HEAD drift: ${stale.commit_drift.recorded.slice(0, 8)} -> ${stale.commit_drift.current.slice(0, 8)}`;
     }
   }
   return result.changed_paths.length
-    ? `ALL ${result.checks.length} CHECK(S) FRESH · ${result.changed_paths.length} SCOPED EDIT(S)`
-    : 'ALL WATCHED SHA-256 DIGESTS MATCH HEAD';
+    ? `${result.checks.length} check(s) current · ${result.changed_paths.length} scoped file(s)`
+    : 'All watched SHA-256 digests match HEAD';
 }
 
 /**
@@ -143,42 +126,38 @@ export function renderForensicSealSvg(
   const headCommit = manifest.commit_sha.slice(0, 12);
   const commitSummary = recordedCommit === headCommit ? headCommit : `${recordedCommit} -> ${headCommit}`;
   const driftLine = summarizeDrift(result);
-  const pillWidth = Math.max(146, result.verdict.length * 9.5 + 36);
-  const pillX = 728 - pillWidth;
+  const stampWidth = Math.max(132, result.verdict.length * 8.4 + 28);
+  const stampX = 728 - stampWidth;
   const serializedPayload = escapeXml(JSON.stringify(payload));
-  const dnaRow = renderDnaRow(result, manifest);
+  const digestRow = renderDigestRow(result, manifest);
+  const serif = "'Iowan Old Style', 'Palatino Linotype', 'P052', Georgia, serif";
+  const mono = "'iA Writer Mono S', 'SFMono-Regular', ui-monospace, Menlo, monospace";
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" viewBox="0 0 760 260" role="img" aria-label="SpecCoven Self-Verifying Forensic Seal">',
-    '  <title>SpecCoven Self-Verifying Forensic Seal</title>',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" viewBox="0 0 760 260" role="img" aria-label="SpecCoven Self-Verifying Notary Seal">',
+    '  <title>SpecCoven Self-Verifying Notary Seal</title>',
     `  <metadata id="speccoven-proof">${serializedPayload}</metadata>`,
-    '  <defs>',
-    '    <pattern id="sc-grid" width="24" height="24" patternUnits="userSpaceOnUse">',
-    '      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>',
-    '    </pattern>',
-    '  </defs>',
-    '  <rect x="0" y="0" width="760" height="260" rx="14" fill="#09090b"/>',
-    '  <rect x="0" y="0" width="760" height="260" rx="14" fill="url(#sc-grid)"/>',
-    `  <rect x="1" y="1" width="758" height="258" rx="13" fill="none" stroke="#27272a" stroke-width="1.2"/>`,
-    `  <rect x="1" y="1" width="6" height="258" rx="3" fill="${palette.stroke}"/>`,
-    '  <text x="32" y="38" fill="#71717a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" letter-spacing="1.6">SPECCOVEN // SELF-VERIFYING FORENSIC SEAL</text>',
-    `  <text x="32" y="72" fill="#fafafa" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.5">${escapeXml(result.task_id)} · ${escapeXml(result.task_type)} task</text>`,
-    `  <rect x="${pillX}" y="26" width="${pillWidth}" height="32" rx="16" fill="${palette.bg}" stroke="${palette.stroke}" stroke-width="1.4"/>`,
-    `  <text x="${pillX + pillWidth / 2}" y="46" text-anchor="middle" fill="${palette.label}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.5">${escapeXml(result.verdict)}</text>`,
-    '  <rect x="32" y="92" width="696" height="40" rx="8" fill="#111114" stroke="#27272a" stroke-width="1"/>',
-    `  <text x="46" y="117" fill="${palette.label}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600">${escapeXml(driftLine)}</text>`,
-    dnaRow,
-    '  <text x="32" y="186" fill="#71717a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="0.8">COMMIT</text>',
-    `  <text x="32" y="204" fill="#e4e4e7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">${escapeXml(commitSummary)}</text>`,
-    '  <text x="275" y="186" fill="#71717a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="0.8">CHECK RUNS</text>',
-    `  <text x="275" y="204" fill="#e4e4e7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">${bundle.check_runs.length} recorded</text>`,
-    '  <text x="435" y="186" fill="#71717a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="0.8">WATCHED FILES</text>',
-    `  <text x="435" y="204" fill="#e4e4e7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">${manifest.working_tree_file_hashes.length} hashed</text>`,
-    '  <text x="595" y="186" fill="#71717a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" letter-spacing="0.8">CHECKBOX</text>',
-    `  <text x="595" y="204" fill="#e4e4e7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">${result.task_checked ? '[x] checked' : '[ ] open'}</text>`,
-    '  <line x1="32" y1="221" x2="728" y2="221" stroke="#27272a" stroke-width="1" stroke-dasharray="3 4"/>',
-    '  <text x="32" y="242" fill="#71717a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">Self-verifying .svg · Drop into pauljones0.github.io/speccoven or run: speccoven replay --seal &lt;file.svg&gt;</text>',
+    '  <rect x="0" y="0" width="760" height="260" rx="4" fill="#FAF8F4"/>',
+    '  <rect x="0.5" y="0.5" width="759" height="259" rx="3.5" fill="none" stroke="#DCD7CC" stroke-width="1"/>',
+    '  <path d="M12 20 V12 H20 M740 12 H748 V20 M12 240 V248 H20 M740 248 H748 V240" fill="none" stroke="#C9C3B8" stroke-width="1"/>',
+    `  <text x="32" y="36" fill="#595751" font-family="${mono}" font-size="10.5" letter-spacing="1.4">SPECCOVEN · NOTARY SEAL</text>`,
+    `  <text x="32" y="68" fill="#141413" font-family="${serif}" font-size="24" font-weight="400" letter-spacing="-0.3">${escapeXml(result.task_id)} · ${escapeXml(result.task_type)} task</text>`,
+    `  <rect x="${stampX}" y="26" width="${stampWidth}" height="28" rx="3" fill="${palette.bg}" stroke="${palette.stroke}" stroke-width="1"/>`,
+    `  <text x="${stampX + stampWidth / 2}" y="44" text-anchor="middle" fill="${palette.label}" font-family="${mono}" font-size="11" font-weight="700" letter-spacing="0.4">${escapeXml(result.verdict)}</text>`,
+    '  <rect x="32" y="88" width="696" height="38" rx="4" fill="#FFFFFF" stroke="#E4E0D8" stroke-width="1"/>',
+    `  <text x="46" y="111" fill="${palette.label}" font-family="${mono}" font-size="12.5" font-weight="600">${escapeXml(driftLine)}</text>`,
+    digestRow,
+    `  <text x="32" y="185" fill="#595751" font-family="${mono}" font-size="10" letter-spacing="0.8">COMMIT</text>`,
+    `  <text x="32" y="203" fill="#141413" font-family="${mono}" font-size="12">${escapeXml(commitSummary)}</text>`,
+    `  <text x="275" y="185" fill="#595751" font-family="${mono}" font-size="10" letter-spacing="0.8">CHECK RUNS</text>`,
+    `  <text x="275" y="203" fill="#141413" font-family="${mono}" font-size="12">${bundle.check_runs.length} recorded</text>`,
+    `  <text x="435" y="185" fill="#595751" font-family="${mono}" font-size="10" letter-spacing="0.8">WATCHED FILES</text>`,
+    `  <text x="435" y="203" fill="#141413" font-family="${mono}" font-size="12">${manifest.working_tree_file_hashes.length} hashed</text>`,
+    `  <text x="595" y="185" fill="#595751" font-family="${mono}" font-size="10" letter-spacing="0.8">CHECKBOX</text>`,
+    `  <text x="595" y="203" fill="#141413" font-family="${mono}" font-size="12">${result.task_checked ? '[x] checked' : '[ ] open'}</text>`,
+    '  <line x1="32" y1="220" x2="728" y2="220" stroke="#E4E0D8" stroke-width="1"/>',
+    `  <text x="32" y="241" fill="#595751" font-family="${mono}" font-size="10.5">Self-verifying .svg · speccoven replay --seal &lt;file.svg&gt; · pauljones0.github.io/speccoven</text>`,
     '</svg>',
     '',
   ].join('\n');

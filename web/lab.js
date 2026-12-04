@@ -542,6 +542,11 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     setLimbStates({ 1: limb1, 2: limb2, 3: limb3, 4: limb4 });
   }
 
+  function formatTabPath(path) {
+    if (path === state.specimen.tasksFile) return 'tasks.md';
+    return path;
+  }
+
   function renderFileTree() {
     const binding = currentBinding();
     const scope = effectiveScope(binding);
@@ -558,9 +563,8 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       const inScope = path === state.specimen.tasksFile || isInScope(path, scope);
       const isChanged = changedSet.has(path);
       const dotTone = !inScope ? 'bad' : isChanged ? 'warn' : 'good';
-      btn.append(el('span', undefined, `fixture-dot ${dotTone}`), el('code', path));
+      btn.append(el('span', undefined, `fixture-dot ${dotTone}`), el('code', formatTabPath(path)));
       if (!inScope) btn.append(el('span', 'unscoped', 'tree-tag tree-tag-bad'));
-      else if (isChanged) btn.append(el('span', 'edited', 'tree-tag tree-tag-warn'));
       btn.addEventListener('click', () => {
         state.selectedPath = path;
         syncEditor();
@@ -578,8 +582,8 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     const isReadonly = state.selectedPath === 'package.json';
     dom.editor.readOnly = isReadonly;
     dom.editorStatus.textContent = isReadonly
-      ? `Read-only policy manifest (${state.specimen.testCommand} -> node ${state.specimen.entryTest})`
-      : 'Live Web Crypto SHA-256';
+      ? `Read-only (${state.specimen.testCommand})`
+      : 'SHA-256 live';
   }
 
   function mcpWireEnvelope(id, name, args, resultPayload) {
@@ -641,7 +645,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       dom.gateCard.dataset.tone = 'neutral';
       dom.gateSummary.replaceChildren(
         el('span', 'READY', 'hook-badge hook-badge-neutral'),
-        el('span', 'Click "3. Try [x] Gate" to simulate Kiro PreToolUse verification.', 'hook-summary-text'),
+        el('span', 'Click "Try [x]" to test Kiro PreToolUse verification.', 'hook-summary-text'),
       );
       dom.gateDetails.hidden = true;
       dom.gateRaw.textContent = '';
@@ -751,7 +755,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       }
 
       const cleanCallout = isPassingVerdict(result.verdict)
-        ? `All ${manifest.working_tree_file_hashes.length} watched SHA-256 digests match ${state.specimen.entryTest} Run #${bundle.check_runs.length || 1}. Click "▶ Watch AI Cheat" or "2. Sneak 1-Line Bug" to inject a post-test regression and watch Kiro block [x].`
+        ? `All ${manifest.working_tree_file_hashes.length} watched SHA-256 digests match ${state.specimen.entryTest} Run #${bundle.check_runs.length || 1}. Click "Flip && -> ||" or edit code directly to see drift caught.`
         : null;
       renderFileFindings(dom.filesList, dom.fileSection, result, manifest, sourceDiffs, cleanCallout);
       renderJsonInspector(dom.jsonInspector, bundle, manifest);
@@ -982,7 +986,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     demoToken += 1;
     if (demoRunning) {
       demoRunning = false;
-      dom.autoDemoBtn.textContent = '▶ Watch AI Cheat';
+      dom.autoDemoBtn.textContent = 'Replay demo';
       dom.autoDemoBtn.dataset.active = 'false';
       if (reason) {
         dom.demoStatus.textContent = reason;
@@ -1009,7 +1013,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     const token = ++demoToken;
     const activeSpecimenId = state.specimenId;
     demoRunning = true;
-    dom.autoDemoBtn.textContent = '■ Stop Demo';
+    dom.autoDemoBtn.textContent = 'Stop demo';
     dom.autoDemoBtn.dataset.active = 'true';
     dom.demoStatus.hidden = false;
 
@@ -1017,20 +1021,20 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     const isAuthOrPricing = activeSpecimenId !== 'greet';
     const steps = isAuthOrPricing
       ? [
-        ['Step 1/6 · Clean baseline passing inside Web Worker (VALID)...', () => resetToSpecimen(activeSpecimenId, 'code')],
-        [`Step 2/6 · ${state.specimen.sneakDescription} → STALE_EVIDENCE...`, sneakOneLineEdit],
-        ['Step 3/6 · AI attempts [x] anyway → Kiro PreToolUse BLOCKED (exit 2)...', triggerKiroGate],
-        ['Step 4/6 · Forced Worker rerun catches the hidden regression (FAIL → MISSING_EVIDENCE)...', runWorkerCheck],
-        ['Step 5/6 · Fix reverted & Worker re-verified → VALID restored...', async () => { await revertSneakEdit(); await runWorkerCheck(); }],
-        ['Step 6/6 · Kiro gate ALLOWS [x] (exit 0) & emits T-01 → T-02 handoff...', async () => { await triggerKiroGate(); await triggerHandoff(); }],
+        ['1 / 6 — Clean baseline passing inside Web Worker (VALID)...', () => resetToSpecimen(activeSpecimenId, 'code')],
+        [`2 / 6 — ${state.specimen.sneakDescription} -> STALE_EVIDENCE...`, sneakOneLineEdit],
+        ['3 / 6 — Attempting [x] after edit -> Kiro PreToolUse blocked (exit 2)...', triggerKiroGate],
+        ['4 / 6 — Rerunning Worker exposes the failing assertion (MISSING_EVIDENCE)...', runWorkerCheck],
+        ['5 / 6 — Reverting edit & rerunning Worker -> VALID restored...', async () => { await revertSneakEdit(); await runWorkerCheck(); }],
+        ['6 / 6 — Kiro gate allows [x] (exit 0) and emits T-01 -> T-02 handoff...', async () => { await triggerKiroGate(); await triggerHandoff(); }],
       ]
       : [
-        ['Step 1/6 · Resetting Greeting specimen & running Worker check (VALID)...', () => resetToSpecimen('greet', 'code')],
-        ['Step 2/6 · Sneaking 1-line edit (world -> friend) → STALE_EVIDENCE...', sneakOneLineEdit],
-        ['Step 3/6 · Kiro PreToolUse blocks [x] completion (exit 2)...', triggerKiroGate],
-        ['Step 4/6 · Rerunning tests in Web Worker → VALID restored...', runWorkerCheck],
-        ['Step 5/6 · Retrying Kiro [x] gate → ALLOWED (exit 0)...', triggerKiroGate],
-        ['Step 6/6 · Emitting gated handoff brief T-01 → T-02...', triggerHandoff],
+        ['1 / 6 — Resetting Greeting specimen & running Worker check (VALID)...', () => resetToSpecimen('greet', 'code')],
+        ['2 / 6 — Editing greeting copy (world -> friend) -> STALE_EVIDENCE...', sneakOneLineEdit],
+        ['3 / 6 — Kiro PreToolUse holds [ ] open (exit 2)...', triggerKiroGate],
+        ['4 / 6 — Rerunning tests in Web Worker -> VALID restored...', runWorkerCheck],
+        ['5 / 6 — Retrying Kiro [x] gate -> ALLOWED (exit 0)...', triggerKiroGate],
+        ['6 / 6 — Emitting gated handoff brief T-01 -> T-02...', triggerHandoff],
       ];
 
     try {
@@ -1044,7 +1048,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       }
       if (token === demoToken) {
         demoRunning = false;
-        dom.autoDemoBtn.textContent = '▶ Watch AI Cheat';
+        dom.autoDemoBtn.textContent = 'Replay demo';
         dom.autoDemoBtn.dataset.active = 'false';
         dom.demoStatus.textContent = `Demo complete on ${state.specimen.entrySource} — edit code directly or click Reset.`;
       }

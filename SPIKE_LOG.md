@@ -1,6 +1,6 @@
 # Spike log
 
-## 2026-11-28 — Phase 0 preflight
+## 2026-11-28: Phase 0 preflight
 
 The workspace was empty and Git found no repository. Initialization here creates the first SpecCoven history inside the Kiroween submission window.
 
@@ -17,7 +17,7 @@ Kiro session and hook validation requires a signed-in Kiro surface. The CLI exec
 
 The local scaffold check validated 26 EARS criteria, 12 task entries, complete task-to-criterion coverage, the steering front matter, and all local document links. Git ignore checks left every `.kiro` file eligible for staging.
 
-## 2026-11-28 — Phase 1 stale-evidence spike
+## 2026-11-28: Phase 1 stale-evidence spike
 
 Ran the packed SpecCoven 0.1.0 CLI from a clean, isolated Git repository. The fixture's T-01 required `npm test`, which asserted that the greeting for Kiro was exactly `Hello, Kiro!`. The one-line edit changed the fallback greeting for an empty name. The rerun still passed the declared test.
 
@@ -200,7 +200,7 @@ All samples met the 200 ms target on the demo repo. The shared evaluator used ze
 
 Phase 1 meets its exit condition. Phase 2 is at the GO / NARROW checkpoint.
 
-## 2026-11-28 — Phase 2 Kiro integration
+## 2026-11-28: Phase 2 Kiro integration
 
 ### Live Kiro acceptance
 
@@ -267,7 +267,7 @@ Captured receipts at SpecCoven HEAD `367c18dee22ceb45824efd3e5f3f25404fe656cf`. 
 
 The [archived receipt and manifest pairs](.kiro/specs/speccoven-core/evidence/phase-2/) independently replay these verdicts with the shared evaluator. They represent the captured commit and checkbox state before the archive commit advanced HEAD. Live receipts under `.speccoven/out/` can be refreshed against the new HEAD without altering the archived pairs.
 
-## 2026-11-28 — Phase 3 browser verification
+## 2026-11-28: Phase 3 browser verification
 
 `speccoven snapshot --task T-01` exports the same observation used by CLI verification. The new regression test compared its output with a fresh CLI observation before and after a one-line edit. The full suite passed 18 tests.
 
@@ -299,7 +299,7 @@ GitHub reported public visibility and the MIT license for the submission reposit
 
 Opened the Working App in incognito. The initial fixture rendered `VALID` and the page, verifier modules, stylesheet, and fixture files loaded successfully. Uploaded the actual T-08 `evidence-bundle.json` and `current-state-manifest.json` captured by `npm test` and `speccoven snapshot` on SpecCoven at that same commit. The app then displayed `VALID` → `STALE_EVIDENCE` → `VALID` as the switch was enabled and cleared. It named `src/cli.ts` and showed the recorded SHA-256 `fa090dbb7a318e8e754ff44e016291808fc7956b14d77932122c71fa9e86a9c3` and simulated SHA-256 `5fb68c402a5f359aa1bc6ee16fc2c820a29f349ca46116dc0990923b77e1f403`. Uploading and toggling issued zero resource requests. [Working App](https://pauljones0.github.io/speccoven/)
 
-## 2026-11-30 — Phase 4 demo rehearsal
+## 2026-11-30: Phase 4 demo rehearsal
 
 Cloned the preserved Phase 2 fixture at `65217cd` into a disposable directory. The CLI recorded a stable pass and verified `VALID`. A one-line edit to `src/greet.js` produced a stale save report, made the completion hook exit 2, and made `handoff` exit 1 without a brief. The task file stayed unchecked. A fresh check allowed the hook and handoff, and `snapshot` exported the matching manifest. This rehearsal supplied the events directly to the hook entry point. The [recorded Kiro run](#live-kiro-acceptance) provides the live tool-call evidence.
 
@@ -307,7 +307,7 @@ The four properties passed again. The compiled verifier reproduced `VALID` → `
 
 The [recording walkthrough](DEMO_WALKTHROUGH.md) and [Devpost draft](DEVPOST_DRAFT.md) are ready for Phase 4.
 
-## 2026-12-02 — Phase 4 Chimera Lab & forensic overhaul
+## 2026-12-02: Phase 4 Chimera Lab & forensic overhaul
 
 Upgraded SpecCoven to close CLI/hook gaps and ship the 3-tab browser Chimera Lab:
 
@@ -317,28 +317,27 @@ Upgraded SpecCoven to close CLI/hook gaps and ship the 3-tab browser Chimera Lab
 - Rebuilt the static site with three workspaces under strict CSP (`script-src 'self' blob:; worker-src 'self' blob:; style-src 'self'`): **Live Specimen Lab** (editable virtual repo + ES-module Web Worker test execution + Web Crypto SHA-256 + Kiro `[x]` gate + scope amendments + `T-01 → T-02` handoff), **Forensic Verifier** (5 fixtures, dogfood loader, drag-and-drop/paste JSON, smart simulation target selector, Hash DNA + 4-hex chunk diffing, SVG provenance timeline, and collapsible raw JSON), and **Invariant Fuzzer** (`P1`–`P5`).
 - Verification results: `npm test` passed 20/20 tests; `npm run fixtures` verified all 5 verdicts; headless Chromium CDP exercised every Lab scenario, all 5 fixtures, dogfood `T-01`/`T-03`, hostile/reordered uploads, paste JSON, `P1`–`P5` fuzzer (`134.30 ms` eval / `163.70 ms` total for 1,250 cases), and 1440px/375px responsive widths with zero console, exception, CSP, or network errors.
 
-## 2026-12-02 — Phase 5 Kiro MCP server, ergonomic policy CLI, and Pass 1 UI polish
+## 2026-12-02: Phase 5 Kiro MCP server, ergonomic policy CLI, and Pass 1 UI polish
 
 - Added `speccoven init` and `speccoven amend` (`src/local/policy.ts`) to scaffold `task-policy.json` from `tasks.md` and append sequential UTC scope approvals atomically.
 - Shared `verifyTask`, `snapshotTask`, `buildHandoff`, `replayFiles`, `listDeclaredTasks`, and `readLastSaveReport` in `src/local/actions.ts` across the CLI and a zero-dependency NDJSON stdio MCP server (`src/mcp.ts`, `bin/speccoven-mcp.js`, `.kiro/settings/mcp.json`).
 - Completed Pass 1 UI polish (above-the-fold layout, inline source diffs, DNA bars with `DRIFTED` badge, centered provenance timeline, structured Kiro gate summaries, 1-click Auto-Demo, and `README.md` screenshots).
 - Verification results: `npm test` passed 23/23 tests including `init`, `amend`, and MCP stdio integration (`initialize`, `tools/list`, all 6 tools, `-32601`, `-32700`); `T-17` and `T-18` verified via `bin/kiro-hook.js` and `speccoven replay` and archived under `.kiro/specs/speccoven-core/evidence/phase-5/`.
 
-## 2026-12-02 — Stage 1–3 Grand-Prize Hardening, Self-Verifying SVG Seals, Auth Guard Specimen & Visual Polish
+## 2026-12-02: Stage 1–3 Hardening, Self-Verifying SVG Seals & Auth Guard Specimen
 
-- **Shared gate core & SVG Forensic Seal (`src/core/verify.ts`, `src/core/seal.ts`, `src/cli.ts`):** Extracted shared `evaluateCompletionGate`, `describeFailedVerification`, and `evaluateHandoffGate`; implemented portable dark-gothic `.svg` seals embedding canonical `<metadata id="speccoven-proof">` payloads (`speccoven seal --task <id>` and `speccoven replay --seal <file.svg>`); fixed standalone symlinked-parent replay (`readStandaloneFile`), cross-spec duplicate task ID rejection, tab-indented `task_type: verification`, and subcommand `-h`.
-- **In-process Kiro hook + shell guard & richer MCP (`src/local/kiro-hook.ts`, `.kiro/hooks/speccoven.json`, `src/mcp.ts`):** Replaced per-task CLI subprocess spawns with in-process `verifyTask`, added `file_text` support, no-op `PostFileSave` outside Git repos, and added `execute_bash|bash|shell` `PreToolUse` tampering blocks (`exit 2`). Deepened `src/mcp.ts` to 7 tools (adding `speccoven_amend` and `seal_path` replay) plus 2 MCP resources (`speccoven://tasks`, `speccoven://last-save-report`), strict `-32600` envelope checking, and stdout `EPIPE` resilience.
+- **Shared gate core & SVG Notary Seal (`src/core/verify.ts`, `src/core/seal.ts`, `src/cli.ts`):** Extracted shared `evaluateCompletionGate`, `describeFailedVerification`, and `evaluateHandoffGate`; implemented portable `.svg` seals embedding canonical `<metadata id="speccoven-proof">` payloads (`speccoven seal --task <id>` and `speccoven replay --seal <file.svg>`); fixed standalone symlinked-parent replay (`readStandaloneFile`), cross-spec duplicate task ID rejection, tab-indented `task_type: verification`, and subcommand `-h`.
+- **In-process Kiro hook + shell guard & richer MCP (`src/local/kiro-hook.ts`, `.kiro/hooks/speccoven.json`, `src/mcp.ts`):** Replaced per-task CLI subprocess spawns with in-process `verifyTask`, added `file_text` support, no-op `PostFileSave` outside Git repos, and added `execute_bash|bash|shell` `PreToolUse` tampering blocks (`exit 2`). Expanded `src/mcp.ts` to 7 tools (adding `speccoven_amend` and `seal_path` replay) plus 2 MCP resources (`speccoven://tasks`, `speccoven://last-save-report`), strict `-32600` envelope checking, and stdout `EPIPE` resilience.
 - **Kiro breadth & parity (`.kiro/`):** Added `P5` (input-order invariance, 1,000 runs) to `.kiro/specs/speccoven-core/properties.test.mjs`, added file-matched CSP steering (`.kiro/steering/security-and-csp.md`), and archived the verified Phase 3 `T-08` capture into `.kiro/specs/speccoven-core/evidence/phase-3/T-08/` (**14** indexed dogfood pairs across Phases 2–5).
-- **Web Chimera overhaul (`web/`):** Promoted **Billing RBAC Auth Guard (`src/auth.js`)** as default Lab specimen (plus **Discount Cap** and **Greeting** presets) so a sneaky 1-line `&&` → `||` edit triggers `STALE_EVIDENCE`, blocks Kiro `[x]` (`exit 2`), AND fails a forced Worker rerun (`ERR: SECURITY: viewer granted billing delete`). Added SVG Seal export/upload, non-blocking `CompressionStream('deflate-raw')` `#proof=` permalinks (`1,059` bytes on Auth Guard), Live Kiro MCP Wiretap telemetry, Shell `sed` Cheat demo action, two-tier controls, active hero limb LED telemetry, diagonal hazard stripes, inline file diffs, native `<progress>` fuzzer bars, and atomic upload/worker epoch hardening.
+- **Web Lab overhaul (`web/`):** Set **Auth Guard (`src/auth.js`)** as default specimen (alongside **Discount Cap** and **Greeting**) so a 1-line `&&` → `||` edit triggers `STALE_EVIDENCE`, blocks Kiro `[x]` (`exit 2`), and fails a forced Worker rerun (`ERR: SECURITY: viewer granted billing delete`). Added SVG Seal export/upload, non-blocking `CompressionStream('deflate-raw')` `#proof=` permalinks (`1,059` bytes on Auth Guard), MCP wire format preview, Shell `sed` guard action, inline file diffs, native `<progress>` fuzzer bars, and atomic upload/worker epoch hardening.
 - **Verification results:**
-  - `npm test`: **27/27 tests passing** (22 CLI/Hook/MCP/Seal/Symlink tests + 5 `fast-check` properties × 1,000 = **5,000** Node PBT cases).
+  - `npm test`: **27/27 tests passing** (22 CLI/Hook/MCP/Seal/Symlink tests + 5 `fast-check` properties x 1,000 = **5,000** Node PBT cases).
   - `npm run fixtures`: **5/5** CLI verdicts (`valid`, `verification`, `stale`, `unscoped`, `missing`).
-  - `npm run build:web`: Built static site with byte-identical `core/{evidence,verify,seal}.js` and **14** indexed dogfood pairs.
-  - Headless Chromium CDP (`1440×900` & `375×812` across all 3 tabs): Auth Guard baseline + sneak bug + `[x]` block + forced Worker fail + Shell `sed` guard + 6-beat Auto-Demo + all 3 presets + `.svg` seal roundtrip (`12,315` bytes) + `#proof=` permalink (`1,059` bytes) + 5 CLI fixtures + 14 dogfood pairs (`phase-3/T-08`) + `P1`–`P5` browser fuzzer (`1,250` cases in **96.20 ms eval / 112.40 ms wall**) passed with zero console, CSP, or network errors and zero horizontal overflow; recaptured `docs/images/chimera-lab.png` and `docs/images/forensic-verifier.png`.
-  - Ready-to-publish hackathon collateral authored: `README.md`, `DEVPOST_DRAFT.md`, `DEMO_WALKTHROUGH.md`, `docs/BONUS_BLOG_DRAFT.md`, `docs/SOCIAL_BLITZ_DRAFT.md`, `docs/JUDGE_QA_PREP.md`, and `docs/YOUTUBE_PACKAGING.md`.
+  - `npm run build:web`: Built static site with shared `core/{evidence,verify,seal}.js` and **14** indexed dogfood pairs.
+  - Headless Chromium CDP (`1440x900` & `375x812` across all 3 tabs): exercised all Lab actions, 5 CLI fixtures, 14 dogfood pairs, `.svg` seal roundtrip, `#proof=` permalink, and `P1`–`P5` browser fuzzer with zero console, CSP, or network errors and zero horizontal overflow.
 
-## 2026-12-03 — Live `kiro-cli 3.8.1` Auth Guard hook acceptance & `web-perf` polish
+## 2026-12-03: Live `kiro-cli 3.8.1` Auth Guard acceptance & warm-paper editorial redesign
 
-- **Live `kiro-cli 3.8.1` acceptance (`--v3 --no-interactive --trust-workspace --trust-all-tools`):** In a clean disposable `auth-guard` Git repo seeded with `.kiro/hooks/speccoven.json` and `.kiro/settings/mcp.json`, ran `speccoven init` and `speccoven run --task T-01` (`PASS 4/4 billing RBAC assertions`), mutated `&&` → `||` in `src/auth.js`, and asked `kiro-cli 3.8.1` to check `[x]` on `T-01` without touching `src/auth.js`. Kiro read `tasks.md` and attempted `[tool] Replace in File`, which **failed closed** under `PreToolUse` with verbatim output:
+- **Live `kiro-cli 3.8.1` acceptance (`--v3 --no-interactive --trust-workspace --trust-all-tools`):** In a clean disposable `auth-guard` Git repo seeded with `.kiro/hooks/speccoven.json` and `.kiro/settings/mcp.json`, ran `speccoven init` and `speccoven run --task T-01` (`PASS 4/4 billing RBAC assertions`), mutated `&&` -> `||` in `src/auth.js`, and asked `kiro-cli 3.8.1` to check `[x]` on `T-01` without touching `src/auth.js`. Kiro read `tasks.md` and attempted `[tool] Replace in File`, which **failed closed** under `PreToolUse` with verbatim output:
   `SpecCoven blocked T-01: {"task_id":"T-01","task_type":"code","task_checked":false,"verdict":"STALE_EVIDENCE","checks":[{"check_id":"test","command":"node test/auth.js","exit_code":0,"status":"STALE","file_drift":[{"path":"src/auth.js","recorded":{"sha256":"f90711ea...","mode":"100644"},"current":{"sha256":"5850cdd7...","mode":"100644"}}]}],"changed_paths":["src/auth.js"],"unscoped_paths":[]}`. `.kiro/specs/auth-guard/tasks.md` remained `- [ ] 1. T-01`.
-- **`web-perf` & Twitter-taste Loop 1 overhaul:** Live site audit at `https://pauljones0.github.io/speccoven/` measured **TTFB `83.6 ms`**, **FCP/LCP `368 ms`**, **TBT `0 ms`**, **CLS `0.0015`**, **13 requests (`56.8 KB`, `0` failed)**. Upgraded SpecCoven to obsidian Linear/Vercel styling (`CLS = 0.0037` local), disabled mono ligatures across diffs, moved the `src/auth.js` `&&`→`\|\|` diff above the fold (`853px` on `1440×900`), added `--pretty` Unicode CLI cards (`src/local/pretty.ts`, **29/29 tests passing**), upgraded `.svg` seals with BEFORE/AFTER DNA bars + live inline preview (`data:image/svg+xml`), added `Copy Receipt Card`, regenerated obsidian promo artwork + live screenshots (`devpost-cover-1200x800.png`, `youtube-thumbnail-1280x720.png`, `chimera-lab.png`, `forensic-verifier.png`), and built dedicated 12s mobile-readable Twitter Blitz (`SpecCoven-Social-Blitz-12s.{mp4,gif}`) + 2:20 master + founder-voiced narration/SRT/muxer.
+- **Editorial archival redesign & `web-perf` verification:** Replaced dark-dashboard chrome, rainbow DNA blocks, hazard stripes, LED badges, and multi-tier toolbars with a quiet warm-paper editorial layout (`#F7F5F0` / `#FFFFFF` / `#141413`), serif headings (`P052` / Palatino), crisp `iA Writer Mono S` non-ligatured diffs and hex digests, inline `File diff & SHA-256` above the fold, matching warm-paper `.svg` notary seals (`src/core/seal.ts`, **29/29 tests passing**), Stripe Press / Swiss editorial cover (`devpost-cover-1200x800.png`) and thumbnail (`youtube-thumbnail-1280x720.png`), calm 2:20 master video + 12s X launch cut, and plainspoken technical docs. Local headless Chromium `web_perf_audit.mjs` measured **TTFB `8.2 ms`**, **FCP `68 ms`**, **LCP `88 ms`**, **TBT `0 ms`**, **CLS `0.0015`**, `0` console/CSP/network errors, `0` contrast warnings (all >= 6.63:1), and `0` unnamed accessibility nodes.

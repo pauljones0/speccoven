@@ -175,17 +175,8 @@ export async function decodeProofHash(hashValue) {
   return { bundle: parsed.b, manifest: parsed.m };
 }
 
-export function hashDnaStrip(sha256) {
-  const strip = el('span', undefined, 'dna-strip', { 'aria-hidden': 'true' });
-  if (typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256)) {
-    for (let i = 0; i < 8; i += 1) strip.append(el('span', undefined, 'dna-seg dna-empty'));
-    return strip;
-  }
-  for (let i = 0; i < 8; i += 1) {
-    const nibble = sha256[i * 8];
-    strip.append(el('span', undefined, `dna-seg dna-c${nibble}`));
-  }
-  return strip;
+export function hashDnaStrip() {
+  return el('span', undefined, 'hash-mark-empty', { hidden: 'true' });
 }
 
 export function formatHashCode(sha) {
@@ -204,15 +195,15 @@ export function formatHashCode(sha) {
 export function describeFileValue(file) {
   const wrapper = el('div', undefined, 'hash-visual');
   if (!file) {
-    wrapper.append(hashDnaStrip(null), el('code', 'Outside this observation', 'hash-code muted-code'));
+    wrapper.append(el('code', 'Outside this observation', 'hash-code muted-code'));
     return wrapper;
   }
   if (file.sha256 === null) {
-    wrapper.append(hashDnaStrip(null), el('code', 'File missing (deleted)', 'hash-code muted-code'));
+    wrapper.append(el('code', 'File missing (deleted)', 'hash-code muted-code'));
     return wrapper;
   }
   const activeDigest = file.comparison_sha256 ?? file.sha256;
-  wrapper.append(hashDnaStrip(activeDigest), formatHashCode(activeDigest));
+  wrapper.append(formatHashCode(activeDigest));
   return wrapper;
 }
 
@@ -546,12 +537,12 @@ export function renderProvenanceGraph(container, { binding, bundle, manifest, re
     });
   }
 
-  const stepX = 158;
+  const stepX = 132;
   const span = Math.max(0, nodes.length - 1) * stepX;
-  const width = Math.max(720, span + 180);
+  const width = Math.max(520, span + 140);
   const startX = (width - span) / 2;
-  const height = 96;
-  const cy = 40;
+  const height = 82;
+  const cy = 34;
 
   const svg = svgEl('svg', {
     class: 'provenance-svg',
@@ -563,8 +554,8 @@ export function renderProvenanceGraph(container, { binding, bundle, manifest, re
   if (nodes.length > 1) {
     const pathParts = [];
     for (let i = 0; i < nodes.length - 1; i += 1) {
-      const x1 = startX + i * stepX + 16;
-      const x2 = startX + (i + 1) * stepX - 16;
+      const x1 = startX + i * stepX + 11;
+      const x2 = startX + (i + 1) * stepX - 11;
       pathParts.push(`M ${x1} ${cy} L ${x2} ${cy}`);
     }
     svg.append(svgEl('path', { d: pathParts.join(' '), class: 'pg-connector' }));
@@ -574,12 +565,11 @@ export function renderProvenanceGraph(container, { binding, bundle, manifest, re
     const cx = startX + index * stepX;
     const group = svgEl('g', { class: `pg-node pg-tone-${node.tone}` });
     group.append(
-      svgEl('circle', { cx, cy, r: 16, class: 'pg-halo' }),
-      svgEl('circle', { cx, cy, r: 11.5, class: 'pg-ring' }),
-      svgEl('circle', { cx, cy, r: 4.2, class: 'pg-core' }),
-      svgEl('text', { x: cx, y: 15, 'text-anchor': 'middle', class: 'pg-title' }, node.title.slice(0, 22)),
-      svgEl('text', { x: cx, y: 71, 'text-anchor': 'middle', class: 'pg-sub' }, node.subtitle.slice(0, 22)),
-      svgEl('text', { x: cx, y: 86, 'text-anchor': 'middle', class: 'pg-meta' }, node.meta.slice(0, 22)),
+      svgEl('circle', { cx, cy, r: 8, class: 'pg-ring' }),
+      svgEl('circle', { cx, cy, r: 2.5, class: 'pg-core' }),
+      svgEl('text', { x: cx, y: 14, 'text-anchor': 'middle', class: 'pg-title' }, node.title.slice(0, 22)),
+      svgEl('text', { x: cx, y: 58, 'text-anchor': 'middle', class: 'pg-sub' }, node.subtitle.slice(0, 22)),
+      svgEl('text', { x: cx, y: 72, 'text-anchor': 'middle', class: 'pg-meta' }, node.meta.slice(0, 22)),
     );
     svg.append(group);
   });
