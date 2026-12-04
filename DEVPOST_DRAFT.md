@@ -16,7 +16,7 @@
 | **Working App URL** | [SpecCoven Lab & Verifier](https://pauljones0.github.io/speccoven/) |
 | **1-Click `#proof=` Demo Link** | [Preloaded Auth Guard `STALE_EVIDENCE` diff](https://pauljones0.github.io/speccoven/#proof=z.7VXbbuQ2DP2VBZ-dGcm6-zv2qYvAoERq7J3xpZYnbRHMvxd2kiLddq_oQxfIm0GTPDrUOdQjPEAjK4jQPEJJHQ_YPvBS-mnc4yuWc2lzf2Fo4HDul-lYZk7liNe1uztdcaHjnnMYCJ7S256ggfd3Qr4E1j_mrTxNxFDBqV_biIXbNA1Dv0ID0ocslRTKoCZjskfB7JWWQVktjJCOpUSpoALidMGFqS1p2pp-gBnTGU98-FimESooSzpuuFzWI9xXgPO8TA8vBS0OPNLA41qg-XBfwcK_XvutX-o4nbfgI-yfTyy2NlDBdlIct8A4D-_24O2-ek5cruNz3c6nLR1-H6ffpuXcj6d2XZj3Ubcdlo6fms64dt80-tJhbSw0ELS20nnjUAj2mil7S4HQZ2uU8MQkU6rZGm8VqyzYuVBb5a1GHYJ0UMGw3VQDUgir9RP_GZe-TGP738Hcqr_YfXqHLxhRRp9IsDHCuNqmGFUdUyS22pigjUJpbFKkIyuLKnKUXttkHbIPydt_UHmFuQllm-ThY3kNmYNwUjL6hN4zZ6dT9skER8GlOqMykqJIjshTdjH6QCHZyN6rpDjkL0HuovwXTJGiTD4HwyKS0C4LZziyr50SwirpLXGyOXgRhK-tjEkZ4cg6gSGp3WefYO7ixPHE1G7Yz2LfzbiLlgmajJfC1bepvYKy4rIytbgZtha1vZP1nVDv67rRvtHuEGr1C1SQ-7Ev3RcTtdkS-fd-bfeV0IgKSn8a8QLNeL1ctn-crms_jS0vy7S8hL_iZcwrL9seezPimxF_NiPeKkg4r9eFX2v-dn-rYHh7m3_gbX7bAT__DjDeiETkco1sQ6RaKLJKBGKVyQVyFhUhm8hBGlXbrA2pKL3BiMJp_7_dAX8j_JmFcPsT) |
 | **GitHub Repository (MIT)** | [pauljones0/speccoven](https://github.com/pauljones0/speccoven) |
-| **Public Demo Video (<3 min)** | YouTube URL pending final upload (`2:17` master, [Walkthrough script](https://github.com/pauljones0/speccoven/blob/main/DEMO_WALKTHROUGH.md)) |
+| **Public Demo Video (<3 min)** | YouTube URL pending final upload (`1:54` Director's Cut, [Walkthrough script](https://github.com/pauljones0/speccoven/blob/main/DEMO_WALKTHROUGH.md)) |
 | **Built with** | `TypeScript`, `Node.js`, `Git`, `SHA-256`, `MCP`, `Web Workers`, `Web Crypto API`, `SVG`, `fast-check`, `Kiro`, `GitHub Pages` |
 
 ---

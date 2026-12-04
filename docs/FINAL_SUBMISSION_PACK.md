@@ -25,7 +25,7 @@
 | **YouTube Thumbnail (`1280x720`)** | Custom 16:9 YouTube thumbnail | `docs/images/youtube-thumbnail-1280x720.png` |
 | **Lab Screenshot** | Devpost gallery slide | `docs/images/chimera-lab.png` |
 | **Verifier Screenshot** | Devpost gallery slide | `docs/images/forensic-verifier.png` |
-| **1080p Demo Video Master (`2:17`)** | 30fps animated YouTube demo video | `.speccoven/out/final-demo/SpecCoven-Kiroween-Demo-1080p-master.mp4` |
+| **1080p Demo Video (`1:54` Voiced Director's Cut)** | 30fps YouTube demo with 14-beat Roger voiceover | `.speccoven/out/final-demo/SpecCoven-Kiroween-Demo-1080p-VOICED.mp4` |
 | **12s Social Blitz Clip (`MP4`)** | X / LinkedIn upload | `.speccoven/out/final-demo/SpecCoven-Social-Blitz-12s.mp4` |
 | **12s Social Blitz Clip (`GIF`, `<8 MB`)** | Inline GIF embed fallback | `.speccoven/out/final-demo/SpecCoven-Social-Blitz-12s.gif` |
 | **Closed Captions** | Upload `.srt` directly to YouTube Studio | `.speccoven/out/final-demo/captions.srt` |
@@ -35,10 +35,10 @@
 
 ## 3. Publishing Checklist
 
-1. **Voiceover & Mux (Required for Best Demo):**
-   - Generate voiceover cues (`cue01.mp3`..`cue11.mp3`) or a single file from `.speccoven/out/final-demo/narration-script-elevenlabs.txt` and run:
+1. **Voiceover & Mux (Done):**
+   - 14 story beats (`cues-story-paced/`) muxed onto `113.8s` master (`SpecCoven-Kiroween-Demo-1080p-VOICED.mp4`), re-runnable via:
      ```bash
-     .speccoven/out/final-demo/mux_voiceover.sh /path/to/cues-dir-or-file.mp3
+     .speccoven/out/final-demo/mux_voiceover.sh .speccoven/out/final-demo/cues-story-paced/
      ```
 2. **YouTube Upload:**
    - Upload `SpecCoven-Kiroween-Demo-1080p-VOICED.mp4` as **Public**, attach `docs/images/youtube-thumbnail-1280x720.png` and `.speccoven/out/final-demo/captions.srt`, and copy metadata from `docs/YOUTUBE_PACKAGING.md`.
