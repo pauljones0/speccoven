@@ -308,6 +308,8 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     amendmentReason: document.getElementById('lab-amendment-reason'),
     amendmentForm: document.getElementById('lab-amendment-form'),
     downloadSeal: document.getElementById('lab-download-seal'),
+    sealPreview: document.getElementById('lab-seal-preview'),
+    copyReceipt: document.getElementById('lab-copy-receipt'),
     copyProof: document.getElementById('lab-copy-proof'),
     downloadBundle: document.getElementById('lab-download-bundle'),
     downloadManifest: document.getElementById('lab-download-manifest'),
@@ -639,7 +641,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       dom.gateCard.dataset.tone = 'neutral';
       dom.gateSummary.replaceChildren(
         el('span', 'READY', 'hook-badge hook-badge-neutral'),
-        el('span', 'Click "3. Try Kiro [x] Gate" to simulate Kiro PreToolUse verification.', 'hook-summary-text'),
+        el('span', 'Click "3. Try [x] Gate" to simulate Kiro PreToolUse verification.', 'hook-summary-text'),
       );
       dom.gateDetails.hidden = true;
       dom.gateRaw.textContent = '';
@@ -749,13 +751,17 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       }
 
       const cleanCallout = isPassingVerdict(result.verdict)
-        ? `All ${manifest.working_tree_file_hashes.length} watched SHA-256 digests match ${state.specimen.entryTest} Run #${bundle.check_runs.length || 1}. Click "▶ Play Stale-Evidence Demo" or "2. Sneak AI Bug" to inject a post-test regression and watch Kiro's gate block [x].`
+        ? `All ${manifest.working_tree_file_hashes.length} watched SHA-256 digests match ${state.specimen.entryTest} Run #${bundle.check_runs.length || 1}. Click "▶ Watch AI Cheat" or "2. Sneak 1-Line Bug" to inject a post-test regression and watch Kiro block [x].`
         : null;
       renderFileFindings(dom.filesList, dom.fileSection, result, manifest, sourceDiffs, cleanCallout);
       renderJsonInspector(dom.jsonInspector, bundle, manifest);
       renderFileTree();
       renderControls(result, manifest);
       syncLimbTelemetry(result);
+      if (dom.sealPreview) {
+        const sealSvg = renderForensicSealSvg(bundle, manifest, result);
+        dom.sealPreview.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sealSvg)}`;
+      }
 
       onVerdictChange?.('lab', result.verdict);
     } catch (error) {
@@ -976,7 +982,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     demoToken += 1;
     if (demoRunning) {
       demoRunning = false;
-      dom.autoDemoBtn.textContent = '▶ Play Stale-Evidence Demo';
+      dom.autoDemoBtn.textContent = '▶ Watch AI Cheat';
       dom.autoDemoBtn.dataset.active = 'false';
       if (reason) {
         dom.demoStatus.textContent = reason;
@@ -1038,7 +1044,7 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
       }
       if (token === demoToken) {
         demoRunning = false;
-        dom.autoDemoBtn.textContent = '▶ Play Stale-Evidence Demo';
+        dom.autoDemoBtn.textContent = '▶ Watch AI Cheat';
         dom.autoDemoBtn.dataset.active = 'false';
         dom.demoStatus.textContent = `Demo complete on ${state.specimen.entrySource} — edit code directly or click Reset.`;
       }
@@ -1103,12 +1109,64 @@ export function initSpecimenLab({ onInspectPair, onVerdictChange, isTabActive })
     void refreshEvaluation();
   });
 
+  function formatLabReceiptCard(result, bundle, manifest) {
+    const W = 62;
+    const clamp = (s) => (s.length <= W ? s : `${s.slice(0, W - 3)}...`);
+    const row = (s) => {
+      const c = clamp(s);
+      return `│ ${c}${' '.repeat(Math.max(0, W - c.length))} │`;
+    };
+    const exitLabel = `EXIT ${isPassingVerdict(result.verdict) ? 0 : 1}`;
+    const headLeft = `SPECCOVEN · ${result.verdict}`;
+    const head = `${headLeft}${' '.repeat(Math.max(1, W - headLeft.length - exitLabel.length))}${exitLabel}`;
+    const chk = result.checks[0];
+    const lines = [
+      `╭${'─'.repeat(W + 2)}╮`,
+      row(head),
+      `├${'─'.repeat(W + 2)}┤`,
+      row(`Task:   ${result.task_id} · ${result.task_type} · ${result.task_checked ? '[x] checked' : '[ ] open'}`),
+      row(`Check:  ${chk ? `${chk.check_id} -> ${chk.status} (${chk.command})` : 'none'}`),
+    ];
+    if (chk?.status === 'STALE' && chk.file_drift?.length) {
+      const d = chk.file_drift[0];
+      lines.push(row(`Drift:  ${d.path}`));
+      lines.push(row(`        before ${d.recorded?.sha256?.slice(0, 12) ?? 'missing'}  ->  after ${d.current?.sha256?.slice(0, 12) ?? 'missing'}`));
+    } else if (result.unscoped_paths?.length) {
+      lines.push(row(`Scope:  ${result.unscoped_paths.slice(0, 2).join(', ')}`));
+    } else {
+      lines.push(row(`Proof:  ${manifest.working_tree_file_hashes.length} watched SHA-256 digests match HEAD`));
+    }
+    const gateNote = isPassingVerdict(result.verdict)
+      ? 'Gate:   Ready for Kiro [x] completion & handoff'
+      : 'Gate:   Kiro PreToolUse blocks [x] (exit 2) until rerun';
+    lines.push(row(gateNote), `╰${'─'.repeat(W + 2)}╯`);
+    return lines.join('\n');
+  }
+
   dom.downloadSeal.addEventListener('click', () => {
     clearDemoPulse();
     if (!state.latestBundle || !state.latestManifest) return;
     const svg = renderForensicSealSvg(state.latestBundle, state.latestManifest, state.latestResult);
     downloadTextFile(`speccoven-seal-${state.specimenId}-${state.latestResult.verdict.toLowerCase()}.svg`, svg, 'image/svg+xml');
   });
+
+  if (dom.copyReceipt) {
+    dom.copyReceipt.addEventListener('click', async () => {
+      clearDemoPulse();
+      if (!state.latestResult || !state.latestBundle || !state.latestManifest) return;
+      const card = formatLabReceiptCard(state.latestResult, state.latestBundle, state.latestManifest);
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(card);
+          dom.copyReceipt.textContent = 'Copied Receipt';
+          setTimeout(() => { dom.copyReceipt.textContent = 'Copy Receipt Card'; }, 1600);
+        }
+      } catch {
+        dom.copyReceipt.textContent = 'Copy unavailable';
+        setTimeout(() => { dom.copyReceipt.textContent = 'Copy Receipt Card'; }, 1600);
+      }
+    });
+  }
 
   dom.copyProof.addEventListener('click', async () => {
     clearDemoPulse();

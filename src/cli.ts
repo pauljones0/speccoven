@@ -5,6 +5,7 @@ import type { CheckRun, Observation, RequiredCheck, TaskBinding } from './core/e
 import { compareObservations, hasDrift, isPassingVerdict } from './core/verify.js';
 import { buildHandoff, exportSealForTask, replayFiles, replaySealFile, snapshotTask, verifyTask } from './local/actions.js';
 import { amendTaskScope, initSpecPolicy } from './local/policy.js';
+import { formatPrettyVerification } from './local/pretty.js';
 import { readReceipt, receiptPath, withRunLock, writeReceipt } from './local/receipts.js';
 import { readTaskBinding, repositoryRoot, takeObservation } from './local/repository.js';
 
@@ -12,11 +13,11 @@ const usage = `Usage
   speccoven init --spec <name> [--cmd "npm test"] [--scope "src/,test/,package.json"] [--base HEAD] [--force]
   speccoven amend --task T-01 --path "notes.txt" --by "Owner" --reason "Why"
   speccoven run --task T-01 --cmd "npm test"
-  speccoven verify --task T-01
+  speccoven verify --task T-01 [--pretty]
   speccoven snapshot --task T-01
   speccoven seal --task T-01 [--out <file.svg>]
   speccoven handoff --from T-01 --to T-02
-  speccoven replay (--bundle <file> --manifest <file> | --seal <file.svg>)`;
+  speccoven replay (--bundle <file> --manifest <file> | --seal <file.svg>) [--pretty]`;
 
 function printJson(value: object): void {
   console.log(JSON.stringify(value));
@@ -102,6 +103,7 @@ function main(argv: string[]): number {
       path: { type: 'string' },
       by: { type: 'string' },
       reason: { type: 'string' },
+      pretty: { type: 'boolean' },
     },
     tokens: true,
   });
@@ -112,15 +114,17 @@ function main(argv: string[]): number {
     init: ['spec', 'cmd', 'scope', 'base', 'force'],
     amend: ['task', 'path', 'by', 'reason'],
     run: ['task', 'cmd'],
-    verify: ['task'],
+    verify: ['task', 'pretty'],
     snapshot: ['task'],
     seal: ['task', 'out'],
     handoff: ['from', 'to'],
-    replay: ['bundle', 'manifest', 'seal'],
+    replay: ['bundle', 'manifest', 'seal', 'pretty'],
   };
   const allowed = allowedByAction[action as (typeof actions)[number]];
   const unexpected = names.find((name) => !allowed.includes(name));
   if (unexpected) throw new EvidenceInputError(`${action} does not accept --${unexpected}`);
+
+  const useColor = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
 
   if (action === 'replay') {
     const { bundle, manifest, seal } = values;
@@ -129,14 +133,16 @@ function main(argv: string[]): number {
         throw new EvidenceInputError('replay accepts either --seal <file.svg> OR --bundle <file> --manifest <file>');
       }
       const { result, passing } = replaySealFile(process.cwd(), seal);
-      printJson(result);
+      if (values.pretty) console.log(formatPrettyVerification(result, useColor));
+      else printJson(result);
       return passing ? 0 : 1;
     }
     if (!bundle || !manifest) {
       throw new EvidenceInputError('replay requires --bundle <file> --manifest <file> OR --seal <file.svg>');
     }
     const { result, passing } = replayFiles(process.cwd(), bundle, manifest);
-    printJson(result);
+    if (values.pretty) console.log(formatPrettyVerification(result, useColor));
+    else printJson(result);
     return passing ? 0 : 1;
   }
 
@@ -201,7 +207,8 @@ function main(argv: string[]): number {
     return 0;
   }
   const { result } = verifyTask(root, taskId);
-  printJson(result);
+  if (values.pretty) console.log(formatPrettyVerification(result, useColor));
+  else printJson(result);
   return isPassingVerdict(result.verdict) ? 0 : 1;
 }
 

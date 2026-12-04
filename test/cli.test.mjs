@@ -663,3 +663,36 @@ test('hook rejects direct tool forgery on receipts/policies/hooks, 1> redirectio
   assert.equal(sealedOut.verdict, 'VALID');
   assert.ok(existsSync(join(symParent, 'real-dir', 'my-seal.svg')));
 });
+
+test('verify and replay support --pretty Unicode card output alongside obsidian DNA SVG seals', (t) => {
+  const repo = fixture(t);
+  repo.run();
+
+  const sealRes = repo.cli(['seal', '--task', 'T-01']).json;
+  const sealSvg = readFileSync(join(repo.root, sealRes.seal_path), 'utf8');
+  assert.match(sealSvg, /<pattern id="sc-grid"/);
+  assert.match(sealSvg, /DIGEST DNA/);
+
+  const replayPretty = spawnSync(process.execPath, [executable, 'replay', '--seal', sealRes.seal_path, '--pretty'], {
+    cwd: repo.root,
+    encoding: 'utf8',
+    env: { ...process.env, NO_COLOR: '1' },
+  });
+  assert.equal(replayPretty.status, 0);
+  assert.match(replayPretty.stdout, /SPECCOVEN · VALID/);
+  assert.match(replayPretty.stdout, /EXIT 0/);
+
+  repo.write('src/greet.js', editedSource);
+  const stalePretty = spawnSync(process.execPath, [executable, 'verify', '--task', 'T-01', '--pretty'], {
+    cwd: repo.root,
+    encoding: 'utf8',
+    env: { ...process.env, NO_COLOR: '1' },
+  });
+  assert.equal(stalePretty.status, 1);
+  assert.match(stalePretty.stdout, /SPECCOVEN · STALE_EVIDENCE/);
+  assert.match(stalePretty.stdout, /Drift:\s+src\/greet\.js/);
+  assert.match(stalePretty.stdout, /EXIT 1/);
+
+  // Default verify stays strict JSON
+  assert.equal(repo.cli(['verify', '--task', 'T-01'], 1).json.verdict, 'STALE_EVIDENCE');
+});

@@ -45,7 +45,7 @@
 3. **Bonus Blog Post (2,000 AWS credits):**
    - Publish `docs/BONUS_BLOG_DRAFT.md` on AWS Builder Center (ensure "Kiroween 2026" is explicitly mentioned and `https://pauljones0.github.io/speccoven/` + GitHub link are live), and attach `docs/images/devpost-cover-1200x800.png` as cover.
 4. **Social Blitz Post (3 months Kiro Pro+):**
-   - Copy the primary post (`704` chars — LinkedIn / Dev.to / X Premium) or the `274`-char compact variant (`classic X <= 280 / Bluesky <= 300`) from `docs/SOCIAL_BLITZ_DRAFT.md` (must begin **verbatim** with `#KiroweenHackathon26`), attach `.speccoven/out/final-demo/SpecCoven-Social-Blitz-12s.mp4` or `.gif`, post publicly, and save the URL.
+   - Copy the primary post (`636` chars — X Premium / LinkedIn / Dev.to) or the `277`-char compact variant (`261` X-weighted, `<= 280` classic X / `<= 300` Bluesky) or the 4-tweet thread from `docs/SOCIAL_BLITZ_DRAFT.md` (must begin **verbatim** with `#KiroweenHackathon26`), attach `.speccoven/out/final-demo/SpecCoven-Social-Blitz-12s.mp4` or `.gif`, post publicly, and save the URL.
 5. **Devpost Entry (submit at least 2h before 4:00 PM CST Friday Dec 4):**
    - Copy every section cleanly from `DEVPOST_DRAFT.md`.
    - Upload `docs/images/devpost-cover-1200x800.png`, `docs/images/chimera-lab.png`, and `docs/images/forensic-verifier.png`.

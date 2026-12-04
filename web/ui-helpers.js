@@ -550,8 +550,8 @@ export function renderProvenanceGraph(container, { binding, bundle, manifest, re
   const span = Math.max(0, nodes.length - 1) * stepX;
   const width = Math.max(720, span + 180);
   const startX = (width - span) / 2;
-  const height = 118;
-  const cy = 48;
+  const height = 96;
+  const cy = 40;
 
   const svg = svgEl('svg', {
     class: 'provenance-svg',
@@ -563,8 +563,8 @@ export function renderProvenanceGraph(container, { binding, bundle, manifest, re
   if (nodes.length > 1) {
     const pathParts = [];
     for (let i = 0; i < nodes.length - 1; i += 1) {
-      const x1 = startX + i * stepX + 18;
-      const x2 = startX + (i + 1) * stepX - 18;
+      const x1 = startX + i * stepX + 16;
+      const x2 = startX + (i + 1) * stepX - 16;
       pathParts.push(`M ${x1} ${cy} L ${x2} ${cy}`);
     }
     svg.append(svgEl('path', { d: pathParts.join(' '), class: 'pg-connector' }));
@@ -574,12 +574,12 @@ export function renderProvenanceGraph(container, { binding, bundle, manifest, re
     const cx = startX + index * stepX;
     const group = svgEl('g', { class: `pg-node pg-tone-${node.tone}` });
     group.append(
-      svgEl('circle', { cx, cy, r: 19, class: 'pg-halo' }),
-      svgEl('circle', { cx, cy, r: 13.5, class: 'pg-ring' }),
-      svgEl('circle', { cx, cy, r: 4.8, class: 'pg-core' }),
-      svgEl('text', { x: cx, y: 18, 'text-anchor': 'middle', class: 'pg-title' }, node.title.slice(0, 22)),
-      svgEl('text', { x: cx, y: 84, 'text-anchor': 'middle', class: 'pg-sub' }, node.subtitle.slice(0, 22)),
-      svgEl('text', { x: cx, y: 100, 'text-anchor': 'middle', class: 'pg-meta' }, node.meta.slice(0, 22)),
+      svgEl('circle', { cx, cy, r: 16, class: 'pg-halo' }),
+      svgEl('circle', { cx, cy, r: 11.5, class: 'pg-ring' }),
+      svgEl('circle', { cx, cy, r: 4.2, class: 'pg-core' }),
+      svgEl('text', { x: cx, y: 15, 'text-anchor': 'middle', class: 'pg-title' }, node.title.slice(0, 22)),
+      svgEl('text', { x: cx, y: 71, 'text-anchor': 'middle', class: 'pg-sub' }, node.subtitle.slice(0, 22)),
+      svgEl('text', { x: cx, y: 86, 'text-anchor': 'middle', class: 'pg-meta' }, node.meta.slice(0, 22)),
     );
     svg.append(group);
   });
